@@ -74,6 +74,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 const CFG=window.CFG||{},$=id=>document.getElementById(id),BK=(CFG.backend&&CFG.backend.tipo)||'demo',URL_=CFG.backend&&CFG.backend.url;
 document.documentElement.style.setProperty('--teal',CFG.color||'#1f6f8b');
 if(CFG.logo){$('lg').src=CFG.logo;$('lg').hidden=false}
+if(/embed=1/.test(location.search)||window.self!==window.top){document.querySelector('.top').style.display='none'}
 $('sub').textContent=[CFG.empresa,CFG.proyecto].filter(Boolean).join(' · ');
 const U=s=>String(s??'').trim().toUpperCase(),esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const HPD=+CFG.horasDia||10;

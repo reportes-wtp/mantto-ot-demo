@@ -26,6 +26,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .top p{margin:4px 0 0;opacity:.85;font-size:15px}
 .brand{display:flex;gap:10px;margin-bottom:12px;align-items:center}
 .brand img{height:34px;background:#fff;border-radius:6px;padding:3px 6px}
+.tabs{position:sticky;top:0;z-index:6;display:flex;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:transparent;padding:13px 8px;font:600 15px Inter,system-ui,sans-serif;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--teal);border-bottom-color:var(--teal)}
+#vKpi{display:none}#vKpi iframe{display:block;width:100%;border:0;height:calc(100vh - 52px)}
+body.kpi main,body.kpi .bar{display:none}body.kpi #vKpi{display:block}
 .brand button{margin-left:auto;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
 main{max-width:860px;margin:0 auto;padding:16px max(4vw,14px) 150px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
@@ -88,11 +93,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><a class="btn" id="kpi" href="dashboard.html">📊 KPIs</a><button class="btn" id="nueva" type="button">Nueva OT</button></div>
+  <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
-  <p class="hint" id="proy" style="margin:0 0 4px;font-weight:600"></p>
+  <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
   <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico.</p>
 </header>
+<nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
   <section class="card">
     <h2>Datos de la OT</h2>
@@ -186,6 +192,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="fname">Archivo: <b id="fn">—</b></div>
   </section>
 </main>
+<section id="vKpi"><iframe id="kf" title="KPIs de mantenimiento"></iframe></section>
 <div class="bar"><div class="in">
   <div class="prog" id="prog"><i></i></div>
   <span class="msg" id="msg">Los datos se guardan solos en este celular mientras llenas.</span>
@@ -493,6 +500,9 @@ async function syncMaster(){if(BK==='demo'||!SHEET_URL||!navigator.onLine)return
       const m=j.rows.map(o=>{if(Array.isArray(o))return o.slice(0,6).map(x=>U(String(x??'')));const ks=Object.keys(o);return K.map(w=>{const f=ks.find(k=>w.includes(k.trim().toUpperCase()));return f?U(String(o[f]??'')):''})}).filter(x=>x[1]);
       if(m.length){store.set('ot_master',JSON.stringify(m));store.set('ot_master_dia',hoy);fillCfg()}}}catch(e){}}
 const fl=CFG.firmas||['TRABAJADOR','SUPERVISOR / CAPATAZ'];$('fl1').textContent=fl[0];$('fl2').textContent=fl[1];
+function tab(k){const kp=k==='kpi';document.body.classList.toggle('kpi',kp);$('tOt').setAttribute('aria-selected',!kp);$('tKpi').setAttribute('aria-selected',kp);
+  if(kp){$('kf').src='dashboard.html?embed=1&t='+Date.now();$('tKpi').scrollIntoView({block:'start'})}history.replaceState(null,'',kp?'#kpis':'#')}
+$('tOt').onclick=()=>tab('ot');$('tKpi').onclick=()=>tab('kpi');if(location.hash==='#kpis')setTimeout(()=>tab('kpi'),0);
 loadDraft();fillLists();fillCfg();compList();render();setTimeout(()=>{flush();syncMaster()},1500);
 }
 </script>
