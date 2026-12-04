@@ -19,6 +19,13 @@ window.CFG = {
 
   // --- Para los KPIs ---
   horasDia: 10,                        // horas programadas por día de cada equipo (para DM y MTBF)
+  metaDM: 0.85,                        // meta de disponibilidad mecánica
+  tarifaHH: 35,                        // costo de 1 hora hombre (para el costo de mano de obra)
+  hhSemana: 0,                         // HH disponibles por semana del taller (0 = técnicos × 48 h)
+  ventanaPM: [-3, 7],                  // un PM se cuenta cumplido si se hace entre 3 días antes y 7 días después
+  // Programa de preventivos: en la base va en la hoja PROGRAMA (CODIGO, PM, FECHA).
+  // En modo demo se arma solo: un PM cada 'cadaDias' por equipo.
+  programaDemo: { cadaDias: 30 },
 
   // --- Listas ---
   tipos: ['PREVENTIVO', 'CORRECTIVO', 'PREDICTIVO', 'INSPECCION', 'ENGRASE', 'LAVADO', 'OTRO'],
@@ -88,4 +95,17 @@ window.CFG = {
     ['COMPRESOR DE AIRE', 'EQ-1014', '', 'SUL0185', 'SULLAIR', '185'],
     ['MANLIFT', 'EQ-1015', '', 'GEN0S65', 'GENIE', 'S-65']
   ]
+};
+
+/* Programa de PM de ejemplo (solo modo demo). No hace falta tocarlo. */
+window.CFG_PROG_DEMO = function () {
+  const C = window.CFG, out = [], hoy = new Date(), cada = (C.programaDemo && C.programaDemo.cadaDias) || 30;
+  const ini = new Date(hoy.getFullYear(), hoy.getMonth() - 5, 1);
+  (C.equipos || []).forEach((e, i) => {
+    for (let d = new Date(ini.getTime() + (i * 2) * 864e5); d <= new Date(hoy.getTime() + 60 * 864e5); d = new Date(d.getTime() + cada * 864e5)) {
+      const f = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      out.push({ id: 'PM-' + e[1] + '-' + f, bien: e[1], equipo: e[0], pm: 'PM ' + (cada * 10) + ' H', fecha: f });
+    }
+  });
+  return out;
 };
