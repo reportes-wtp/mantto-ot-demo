@@ -1,2 +1,8 @@
-# mantto-ot-demo
-App de Órdenes de Trabajo para mantenimiento de equipos: OT con fotos y firmas en PDF y dashboard de KPIs (DM, MTTR, MTBF). Demo.
+# MANTTO · OT — Demo
+
+App de Órdenes de Trabajo para mantenimiento de equipos: OT con fotos y firmas en un solo PDF y dashboard de KPIs (DM, MTTR, MTBF, % preventivo, Pareto de fallas, backlog).
+
+- App: https://reportes-wtp.github.io/mantto-ot-demo/
+- KPIs: https://reportes-wtp.github.io/mantto-ot-demo/dashboard.html
+
+Modo demo: las OT se guardan solo en el celular de quien la usa y el dashboard muestra datos de ejemplo.

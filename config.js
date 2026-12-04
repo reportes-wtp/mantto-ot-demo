@@ -1,0 +1,69 @@
+/* =====================================================================
+   CONFIGURACIÓN DE LA APP DE ÓRDENES DE TRABAJO
+   Para cada empresa o proyecto solo se cambia ESTE archivo
+   (y el logo.png). No hace falta tocar index.html.
+   ===================================================================== */
+window.CFG = {
+  // --- Identidad ---
+  empresa: 'MANTTO · DEMO',            // sale en la app y en el PDF
+  proyecto: 'PROYECTO DEMO',           // sale debajo del título
+  logo: 'logo.png',                    // logo principal (izquierda del PDF). Vacío = sin logo
+  logo2: '',                           // segundo logo opcional (derecha del PDF), ej. del cliente
+  color: '#1f6f8b',                    // color principal de la app
+
+  // --- Dónde se guardan las OT ---
+  // 'demo'      : se guardan solo en el celular (para mostrar la app)
+  // 'google'    : Google Sheets + Drive (Apps Script). Pegar la URL que termina en /exec
+  // 'microsoft' : Excel en OneDrive/SharePoint vía Power Automate. Pegar la URL del flujo HTTP
+  backend: { tipo: 'demo', url: '' },
+
+  // --- Para los KPIs ---
+  horasDia: 10,                        // horas programadas por día de cada equipo (para DM y MTBF)
+
+  // --- Listas ---
+  tipos: ['PREVENTIVO', 'CORRECTIVO', 'PREDICTIVO', 'INSPECCION', 'ENGRASE', 'LAVADO', 'OTRO'],
+  frentes: ['FRENTE NORTE', 'FRENTE SUR', 'PLANTA', 'TALLER'],
+  supervisores: ['CARLOS RAMIREZ', 'LUIS TORRES', 'ANA QUISPE'],
+  tecnicos: [ // [nombre, código]
+    ['JORGE MENDOZA', 'M-101'], ['PEDRO SALAZAR', 'M-102'], ['RAUL HUAMAN', 'M-103'],
+    ['MIGUEL CASTRO', 'E-201'], ['FREDDY LEON', 'S-301']
+  ],
+  sistemas: {
+    'MOTOR': ['BOMBA DE AGUA', 'TURBO', 'INYECTORES', 'RADIADOR', 'ALTERNADOR', 'ARRANCADOR', 'FILTROS', 'FAJAS'],
+    'TREN DE FUERZA / TRANSMISION': ['TRANSMISION', 'CONVERTIDOR', 'DIFERENCIAL', 'MANDOS FINALES', 'CARDAN'],
+    'SISTEMA HIDRAULICO': ['BOMBA HIDRAULICA', 'CILINDRO', 'MANGUERA', 'VALVULA DE CONTROL', 'MOTOR HIDRAULICO'],
+    'SISTEMA ELECTRICO': ['BATERIA', 'CABLEADO', 'LUCES', 'SENSOR', 'TABLERO', 'FUSIBLES'],
+    'FRENOS': ['PASTILLAS / ZAPATAS', 'DISCO / TAMBOR', 'CAMARA DE AIRE', 'VALVULA DE FRENO'],
+    'DIRECCION': ['BOMBA DE DIRECCION', 'CAJA DE DIRECCION', 'TERMINALES'],
+    'TREN DE RODAJE / NEUMATICOS': ['NEUMATICO', 'ARO', 'ORUGA', 'RODILLOS', 'SPROCKET'],
+    'ESTRUCTURA / CHASIS': ['CHASIS', 'PLUMA / BRAZO', 'LAMPON / CUCHARON', 'CABINA'],
+    'AIRE ACONDICIONADO': ['COMPRESOR A/C', 'CONDENSADOR', 'EVAPORADOR'],
+    'ACCESORIOS / SEGURIDAD': ['EXTINTOR', 'ALARMA DE RETROCESO', 'CIRCULINA', 'CINTURON', 'ESPEJOS'],
+    'OTRO': []
+  },
+  modosFalla: ['DESGASTE', 'FUGA', 'ROTURA / FRACTURA', 'RECALENTAMIENTO', 'FALLA ELECTRICA', 'DESAJUSTE / AFLOJAMIENTO',
+               'OBSTRUCCION / CONTAMINACION', 'CORROSION', 'RUIDO / VIBRACION', 'NO ENCIENDE / NO FUNCIONA', 'OTRO'],
+  causasRaiz: ['DESGASTE NORMAL (FIN DE VIDA UTIL)', 'FALTA O DEFICIENCIA DE MANTENIMIENTO', 'OPERACION INCORRECTA',
+               'CONDICIONES DE TRABAJO SEVERAS', 'DEFECTO DE FABRICA / MONTAJE', 'REPUESTO DE MALA CALIDAD',
+               'ACCIDENTE / GOLPE', 'OTRO'],
+
+  // --- Equipos (si la base no tiene hoja MASTER, se usa esta lista) ---
+  // [equipo, N° de bien / código, placa, serie, marca, modelo]
+  equipos: [
+    ['EXCAVADORA', 'EQ-1001', '', 'CAT0320GX01', 'CATERPILLAR', '320 GX'],
+    ['EXCAVADORA', 'EQ-1002', '', 'CAT0336DX02', 'CATERPILLAR', '336'],
+    ['CARGADOR FRONTAL', 'EQ-1003', '', 'KMT0WA380', 'KOMATSU', 'WA380'],
+    ['RETROEXCAVADORA', 'EQ-1004', '', 'JCB3CX0098', 'JCB', '3CX'],
+    ['RODILLO COMPACTADOR', 'EQ-1005', '', 'DYN0CA25', 'DYNAPAC', 'CA250'],
+    ['MOTONIVELADORA', 'EQ-1006', '', 'CAT0140K', 'CATERPILLAR', '140K'],
+    ['VOLQUETE', 'EQ-1007', 'ABC-123', 'VOL0FMX01', 'VOLVO', 'FMX 440'],
+    ['VOLQUETE', 'EQ-1008', 'ABC-124', 'VOL0FMX02', 'VOLVO', 'FMX 440'],
+    ['CAMION GRUA', 'EQ-1009', 'ABD-210', 'HIN0500', 'HINO', '500 GH'],
+    ['CAMIONETA', 'EQ-1010', 'ABE-330', 'TOY0HLX10', 'TOYOTA', 'HILUX'],
+    ['CISTERNA DE AGUA', 'EQ-1011', 'ABF-450', 'INT07600', 'INTERNATIONAL', '7600'],
+    ['GENERADOR', 'EQ-1012', '', 'CUM0C150', 'CUMMINS', 'C150D6'],
+    ['TORRE DE ILUMINACION', 'EQ-1013', '', 'ATC0HL6', 'ATLAS COPCO', 'HILIGHT H6+'],
+    ['COMPRESOR DE AIRE', 'EQ-1014', '', 'SUL0185', 'SULLAIR', '185'],
+    ['MANLIFT', 'EQ-1015', '', 'GEN0S65', 'GENIE', 'S-65']
+  ]
+};

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KPIs de mantenimiento</title>
+<meta name="theme-color" content="#1f6f8b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<script src="config.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f6,#0f1518);--card:light-dark(#fff,#182126);--ink:light-dark(#18242a,#e8eef0);--mut:light-dark(#5b6b72,#93a4ab);--line:light-dark(#d7dfe2,#2a363c);--teal:#1f6f8b;--ok:#1e8e4e;--warn:#c98a00;--bad:#c62828;--track:light-dark(#e7edef,#25313700)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.top{background:var(--teal);color:#fff;padding:14px max(4vw,14px) 16px}
+.top .row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.top h1{margin:6px 0 2px;font-size:22px}
+.top p{margin:0;opacity:.9;font-size:13px}
+.top a{color:#fff;text-decoration:none;border:1px solid #ffffff66;border-radius:8px;padding:6px 10px;font-weight:600;font-size:14px}
+.top img{height:34px;background:#fff;border-radius:6px;padding:3px}
+main{padding:12px max(4vw,12px) 40px;max-width:1100px;margin:0 auto}
+.flt{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.flt select{flex:1;min-width:140px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:6px 10px;font-size:15px}
+.note{background:light-dark(#fff7e0,#33290f);border:1px solid light-dark(#f0d98a,#5c4a14);border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.k small{display:block;color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.k b{display:block;font-size:28px;line-height:1.15;margin-top:4px}
+.k span{font-size:12px;color:var(--mut)}
+.k.ok b{color:var(--ok)}.k.warn b{color:var(--warn)}.k.bad b{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{margin:0 0 10px;font-size:15px}
+.bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .tr{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--teal);border-radius:7px}
+.bar .v{font-variant-numeric:tabular-nums;font-weight:600;min-width:44px;text-align:right}
+.cols{display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:6px}
+.cols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}
+.cols i{display:block;width:100%;max-width:38px;background:var(--teal);border-radius:5px 5px 0 0}
+.cols b{font-size:11px;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-size:12px}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff}
+.empty{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row"><img id="lg" alt="" hidden><a href="index.html">← Nueva OT</a></div>
+  <h1>KPIs de mantenimiento</h1>
+  <p id="sub"></p>
+</header>
+<main>
+  <div class="flt"><select id="per" aria-label="Periodo"></select><select id="eq" aria-label="Equipo"></select><select id="ti" aria-label="Tipo de equipo"></select></div>
+  <div class="note" id="note" hidden></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="card"><h2>Disponibilidad mecánica por mes</h2><div id="trend"></div></div>
+    <div class="card"><h2>OT por tipo de mantenimiento</h2><div id="tipos"></div></div>
+    <div class="card"><h2>Fallas por sistema (Pareto)</h2><div id="sist"></div></div>
+    <div class="card"><h2>Modos de falla más frecuentes</h2><div id="modos"></div></div>
+    <div class="card"><h2>Equipos con menor disponibilidad</h2><div id="peor"></div></div>
+    <div class="card"><h2>Backlog generado por prioridad</h2><div id="blog"></div></div>
+    <div class="card"><h2>Horas hombre por tipo</h2><div id="hh"></div></div>
+    <div class="card"><h2>Últimas OT</h2><div id="ult"></div></div>
+  </div>
+</main>
+<script>
+{
+const CFG=window.CFG||{},$=id=>document.getElementById(id),BK=(CFG.backend&&CFG.backend.tipo)||'demo',URL_=CFG.backend&&CFG.backend.url;
+document.documentElement.style.setProperty('--teal',CFG.color||'#1f6f8b');
+if(CFG.logo){$('lg').src=CFG.logo;$('lg').hidden=false}
+$('sub').textContent=[CFG.empresa,CFG.proyecto].filter(Boolean).join(' · ');
+const U=s=>String(s??'').trim().toUpperCase(),esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const HPD=+CFG.horasDia||10;
+// encabezados de la hoja OT -> claves internas
+const MAP={'ID':'id','FECHA REGISTRO':'registro','N° OT':'ot','TRABAJO REALIZADO':'trabajo','ESTADO OT':'estado','EQUIPO':'equipo','N° BIEN':'bien','CODIGO EQUIPO':'bien','TIPO MANTTO':'tipo',
+ 'FRENTE':'frente','FECHA INICIO':'fecha_inicio','DURACION (H)':'duracion_h','HORAS PARADA':'horas_parada','HORAS HOMBRE':'horas_hombre','PROGRAMADO / NO PROG.':'evento','SISTEMA':'sistema',
+ 'COMPONENTE':'componente','MODO DE FALLA':'modo_falla','CAUSA RAIZ':'causa_raiz','GENERA BACKLOG':'backlog','PRIORIDAD':'prioridad','ESTADO EQUIPO':'estado_equipo','DESCRIPCION BACKLOG':'backlog_desc'};
+const norm=o=>{if(o.fecha_inicio!==undefined&&o.tipo!==undefined)return o;const r={};for(const k in o){const m=MAP[U(k)];if(m)r[m]=o[k]}return r};
+const fecha=v=>{if(!v)return null;if(v instanceof Date)return v;const s=String(v);let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return new Date(+m[3],m[2]-1,+m[1]);
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);if(/^\d{5}(\.\d+)?$/.test(s))return new Date(Math.round((+s-25569)*864e5));const d=new Date(s);return isNaN(d)?null:d};
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+const isCorr=r=>/CORRECT/.test(U(r.tipo))||U(r.evento)==='NO PROGRAMADO';
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const MES=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SET','OCT','NOV','DIC'];
+const ymTxt=k=>{const[a,m]=k.split('-');return MES[+m-1]+' '+a};
+let ROWS=[],EQS=[],demo=false;
+
+function equipos(){try{const m=JSON.parse(localStorage.getItem('ot_master')||'null');if(Array.isArray(m)&&m.length)return m}catch(e){}return CFG.equipos||[]}
+// datos de ejemplo (solo modo demo, para mostrar la app)
+function ejemplo(){const eqs=equipos(),out=[],sis=Object.keys(CFG.sistemas||{MOTOR:[]}),mod=CFG.modosFalla||['DESGASTE'],pr=['ALTA','MEDIA','BAJA'];let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  const hoy=new Date();for(let d=150;d>=0;d--){const f=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-d);
+    eqs.forEach((e,i)=>{const p=rnd();if(p<0.035+(i%5)*0.006){const s=sis[Math.floor(rnd()*Math.min(sis.length,7))],comp=((CFG.sistemas||{})[s]||['—'])[0]||'';
+        out.push({id:'X'+out.length,fecha_inicio:f,tipo:'CORRECTIVO',evento:'NO PROGRAMADO',equipo:e[0],bien:e[1],sistema:s,componente:comp,modo_falla:mod[Math.floor(rnd()*Math.min(mod.length,6))],horas_parada:Math.round((1+rnd()*(i%4===0?14:6))*2)/2,horas_hombre:Math.round((2+rnd()*10)*2)/2,backlog:rnd()<0.25?'SI':'NO',prioridad:pr[Math.floor(rnd()*3)],trabajo:'REPARACION DE '+comp})}
+      else if(p<0.075){out.push({id:'X'+out.length,fecha_inicio:f,tipo:rnd()<0.75?'PREVENTIVO':(rnd()<0.5?'ENGRASE':'INSPECCION'),evento:'PROGRAMADO',equipo:e[0],bien:e[1],sistema:'',horas_parada:Math.round((2+rnd()*4)*2)/2,horas_hombre:Math.round((3+rnd()*6)*2)/2,backlog:rnd()<0.1?'SI':'NO',prioridad:'BAJA',trabajo:'MANTENIMIENTO PREVENTIVO'})}})}
+  return out}
+async function cargar(){
+  let rows=[];
+  if(BK==='demo'||!URL_){try{rows=JSON.parse(localStorage.getItem('ot_db')||'[]')}catch(e){}
+    if(rows.length<20){demo=true;rows=rows.concat(ejemplo())}}
+  else{try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();rows=(j&&j.rows)||[];localStorage.setItem('ot_dash_cache',JSON.stringify(rows))}
+    catch(e){try{rows=JSON.parse(localStorage.getItem('ot_dash_cache')||'[]')}catch(_){}$('note').hidden=false;$('note').textContent='Sin conexión: se muestran los últimos datos descargados.'}}
+  ROWS=rows.map(norm).map(r=>({...r,_f:fecha(r.fecha_inicio)})).filter(r=>r._f);
+  EQS=equipos();
+  if(demo){$('note').hidden=false;$('note').textContent='Modo demo: se muestran datos de ejemplo junto con las OT guardadas en este celular. Con la base de datos configurada se ven los datos reales.'}
+  const meses=[...new Set(ROWS.map(r=>ym(r._f)))].sort().reverse();
+  $('per').innerHTML='<option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option>'+meses.map(m=>'<option value="m:'+m+'">'+ymTxt(m)+'</option>').join('')+'<option value="all">Todo</option>';
+  const tipos=[...new Set(EQS.map(e=>U(e[0])).concat(ROWS.map(r=>U(r.equipo))).filter(Boolean))].sort();
+  $('ti').innerHTML='<option value="">Todos los tipos de equipo</option>'+tipos.map(t=>'<option>'+esc(t)+'</option>').join('');
+  fillEq();pintar();
+}
+function fillEq(){const t=$('ti').value,list=[...new Map(EQS.concat(ROWS.map(r=>[U(r.equipo),U(r.bien)])).filter(e=>e[1]&&(!t||U(e[0])===t)).map(e=>[U(e[1]),e])).values()].sort((a,b)=>String(a[1]).localeCompare(b[1]));
+  const cur=$('eq').value;$('eq').innerHTML='<option value="">Todos los equipos ('+list.length+')</option>'+list.map(e=>'<option value="'+esc(U(e[1]))+'">'+esc(U(e[1])+' · '+U(e[0]))+'</option>').join('');if([...$('eq').options].some(o=>o.value===cur))$('eq').value=cur}
+function rango(){const v=$('per').value,hoy=new Date();hoy.setHours(23,59,59);
+  if(v==='all'){const f=ROWS.reduce((a,r)=>r._f<a?r._f:a,hoy);return[f,hoy]}
+  if(v.startsWith('m:')){const[a,m]=v.slice(2).split('-');const ini=new Date(+a,m-1,1),fin=new Date(+a,+m,0,23,59,59);return[ini,fin<hoy?fin:hoy]}
+  const ini=new Date(hoy);ini.setDate(ini.getDate()-(+v)+1);ini.setHours(0,0,0);return[ini,hoy]}
+function kpis(rows,nEq,ini,fin){const dias=Math.max(1,Math.round((fin-ini)/864e5));const hp=nEq*dias*HPD;
+  const par=rows.reduce((a,r)=>a+num(r.horas_parada),0),corr=rows.filter(isCorr),parC=corr.reduce((a,r)=>a+num(r.horas_parada),0);
+  const dm=hp?Math.max(0,(hp-par)/hp):null;return{hp,par,dm,n:rows.length,nf:corr.length,mttr:corr.length?parC/corr.length:null,mtbf:corr.length?(hp-par)/corr.length:null,
+    prev:rows.filter(r=>/PREVENT/.test(U(r.tipo))).length,prog:rows.filter(r=>U(r.evento)==='PROGRAMADO').length,hh:rows.reduce((a,r)=>a+num(r.horas_hombre),0),blog:rows.filter(r=>U(r.backlog)==='SI').length}}
+const pct=x=>x==null?'—':(x*100).toFixed(1)+'%',h1=x=>x==null?'—':(x>=100?Math.round(x):x.toFixed(1))+' h';
+const bars=(pairs,fmt,MX)=>{if(!pairs.length)return '<p class="empty">Sin datos en este periodo.</p>';const mx=MX||Math.max(...pairs.map(p=>p[1]))||1;
+  return pairs.map(([t,v,c])=>'<div class="bar"><span class="t" title="'+esc(t)+'">'+esc(t)+'</span><span class="tr"><i style="width:'+(v/mx*100).toFixed(1)+'%'+(c?';background:'+c:'')+'"></i></span><span class="v">'+(fmt?fmt(v):v)+'</span></div>').join('')};
+const cuenta=(rows,f)=>{const m=new Map();rows.forEach(r=>{const k=U(f(r))||'SIN DATO';m.set(k,(m.get(k)||0)+1)});return[...m].sort((a,b)=>b[1]-a[1])};
+function pintar(){
+  const[ini,fin]=rango(),eq=$('eq').value,ti=$('ti').value;
+  const base=ROWS.filter(r=>(!ti||U(r.equipo)===ti)&&(!eq||U(r.bien)===eq));
+  const rows=base.filter(r=>r._f>=ini&&r._f<=fin);
+  const nEq=eq?1:Math.max(1,new Set(EQS.filter(e=>!ti||U(e[0])===ti).map(e=>U(e[1]))).size||new Set(rows.map(r=>U(r.bien))).size);
+  const k=kpis(rows,nEq,ini,fin),meta=CFG.metaDM||0.85;
+  $('kpis').innerHTML=[
+    ['Disponibilidad mecánica',pct(k.dm),'Meta '+pct(meta),k.dm==null?'':k.dm>=meta?'ok':k.dm>=meta-0.05?'warn':'bad'],
+    ['MTTR',h1(k.mttr),'Tiempo medio de reparación',''],['MTBF',h1(k.mtbf),'Tiempo medio entre fallas',''],
+    ['OT registradas',k.n,k.nf+' correctivas',''],['% Preventivo',k.n?pct(k.prev/k.n):'—','Meta ≥ 60%',k.n?(k.prev/k.n>=0.6?'ok':'warn'):''],
+    ['% Programado',k.n?pct(k.prog/k.n):'—','Programado vs no programado',''],['Horas de parada',h1(k.par),'de '+Math.round(k.hp)+' h programadas',''],
+    ['Backlog generado',k.blog,'OT que dejaron pendientes',k.blog?'warn':'']
+  ].map(([t,v,s,c])=>'<div class="k '+c+'"><small>'+t+'</small><b>'+v+'</b><span>'+s+'</span></div>').join('');
+  // tendencia mensual
+  const ms=[...new Set(base.map(r=>ym(r._f)))].sort().slice(-6);
+  $('trend').innerHTML=ms.length?'<div class="cols">'+ms.map(m=>{const[a,b]=m.split('-');const i=new Date(+a,b-1,1),f=new Date(+a,+b,0,23,59,59),now=new Date();const kk=kpis(base.filter(r=>ym(r._f)===m),nEq,i,f<now?f:now);
+    const v=kk.dm??0;return '<div><b>'+(v*100).toFixed(0)+'%</b><i style="height:'+Math.max(4,v*100)+'%;background:'+(v>=meta?'var(--ok)':v>=meta-0.05?'var(--warn)':'var(--bad)')+'"></i>'+ymTxt(m).slice(0,3)+'</div>'}).join('')+'</div>':'<p class="empty">Sin datos.</p>';
+  $('tipos').innerHTML=bars(cuenta(rows,r=>r.tipo));
+  $('sist').innerHTML=bars(cuenta(rows.filter(isCorr),r=>r.sistema).slice(0,8));
+  $('modos').innerHTML=bars(cuenta(rows.filter(isCorr).filter(r=>r.modo_falla),r=>r.modo_falla).slice(0,6));
+  // equipos con menor DM
+  const dias=Math.max(1,Math.round((fin-ini)/864e5)),hp=dias*HPD,pe=new Map();rows.forEach(r=>{const b=U(r.bien);pe.set(b,(pe.get(b)||0)+num(r.horas_parada))});
+  $('peor').innerHTML=bars([...pe].map(([b,p])=>[b,Math.max(0,(hp-p)/hp)*100]).sort((a,b)=>a[1]-b[1]).slice(0,8).map(([b,v])=>[b,v,v>=meta*100?'var(--ok)':v>=meta*100-5?'var(--warn)':'var(--bad)']),v=>v.toFixed(1)+'%',100);
+  const col={ALTA:'var(--bad)',MEDIA:'var(--warn)',BAJA:'var(--ok)'};
+  $('blog').innerHTML=bars(cuenta(rows.filter(r=>U(r.backlog)==='SI'),r=>r.prioridad).map(([p,v])=>[p,v,col[p]]));
+  const hh=new Map();rows.forEach(r=>{const t=U(r.tipo)||'SIN DATO';hh.set(t,(hh.get(t)||0)+num(r.horas_hombre))});
+  $('hh').innerHTML=bars([...hh].sort((a,b)=>b[1]-a[1]),v=>Math.round(v)+' h');
+  const ult=rows.slice().sort((a,b)=>b._f-a._f).slice(0,8);
+  $('ult').innerHTML=ult.length?'<table><tr><th>Fecha</th><th>Equipo</th><th>Tipo</th><th class="n">Parada</th></tr>'+ult.map(r=>'<tr><td>'+r._f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(U(r.bien))+'</td><td>'+esc(U(r.tipo))+'</td><td class="n">'+h1(num(r.horas_parada))+'</td></tr>').join('')+'</table>':'<p class="empty">Sin OT en este periodo.</p>';
+}
+$('per').onchange=pintar;$('eq').onchange=pintar;$('ti').onchange=()=>{fillEq();pintar()};
+cargar();
+}
+</script>
+</body>
+</html>
