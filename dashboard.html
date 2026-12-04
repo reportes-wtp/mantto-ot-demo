@@ -46,6 +46,11 @@ th{color:var(--mut);font-size:12px}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff}
 .empty{color:var(--mut);font-size:13px}
+.sub{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;background:var(--bg);padding:6px 0 8px;margin-bottom:4px;scrollbar-width:none}
+.sub button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:8px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}
+.sub button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.cmp{margin:0 0 10px;color:var(--mut);font-size:12px}
+.k em.dl{display:block;font-style:normal;margin:2px 0 2px}.k i.d{font-style:normal;font-size:12px;font-weight:700}.k i.up{color:var(--ok)}.k i.dn{color:var(--bad)}.k i.eq{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -57,24 +62,26 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 <main>
   <div class="flt"><select id="per" aria-label="Periodo"></select><select id="eq" aria-label="Equipo"></select><select id="ti" aria-label="Tipo de equipo"></select></div>
   <div class="note" id="note" hidden></div>
-  <div class="kpis" id="kpis"></div>
-  <div class="grid">
+  <nav class="sub" id="secs"><button data-s="res" aria-selected="true">Resumen</button><button data-s="con">Confiabilidad</button><button data-s="pla">Planificación</button><button data-s="cos">Costos</button><button data-s="ots">OT</button></nav>
+  <p class="cmp" id="cmp"></p>
+  <section data-sec="res"><div class="kpis" id="kRes"></div><div class="grid">
     <div class="card"><h2>Disponibilidad mecánica por mes</h2><div id="trend"></div></div>
-    <div class="card"><h2>Cumplimiento del programa de PM por mes</h2><div id="pmm"></div></div>
-    <div class="card"><h2>PM vencidos (programados y no ejecutados)</h2><div id="pmv"></div></div>
-    <div class="card"><h2>Costo de mantenimiento por mes</h2><div id="ctm"></div></div>
-    <div class="card"><h2>Fallas repetitivas (mismo equipo y sistema en &lt; 30 días)</h2><div id="rep"></div></div>
-    <div class="card"><h2>OT por tipo de mantenimiento</h2><div id="tipos"></div></div>
+    <div class="card"><h2>Cumplimiento del programa de PM por mes</h2><div id="pmm"></div></div></div></section>
+  <section data-sec="con" hidden><div class="kpis" id="kCon"></div><div class="grid">
     <div class="card"><h2>Fallas por sistema (Pareto)</h2><div id="sist"></div></div>
     <div class="card"><h2>Modos de falla más frecuentes</h2><div id="modos"></div></div>
-    <div class="card"><h2>Equipos con menor disponibilidad</h2><div id="peor"></div></div>
-    <div class="card"><h2>Backlog generado por prioridad</h2><div id="blog"></div></div>
-    <div class="card"><h2>Horas hombre por tipo</h2><div id="hh"></div></div>
-
+    <div class="card"><h2>Fallas repetitivas (mismo equipo y sistema en &lt; 30 días)</h2><div id="rep"></div></div>
+    <div class="card"><h2>Equipos con menor disponibilidad</h2><div id="peor"></div></div></div></section>
+  <section data-sec="pla" hidden><div class="kpis" id="kPla"></div><div class="grid">
+    <div class="card"><h2>PM vencidos (programados y no ejecutados)</h2><div id="pmv"></div></div>
+    <div class="card"><h2>Backlog pendiente por prioridad</h2><div id="blog"></div></div>
+    <div class="card"><h2>OT por tipo de mantenimiento</h2><div id="tipos"></div></div>
+    <div class="card"><h2>Horas hombre por tipo</h2><div id="hh"></div></div></div></section>
+  <section data-sec="cos" hidden><div class="kpis" id="kCos"></div><div class="grid">
+    <div class="card"><h2>Costo de mantenimiento por mes</h2><div id="ctm"></div></div>
     <div class="card"><h2>Consumo de materiales (mayor costo)</h2><div id="mtop"></div></div>
-    <div class="card"><h2>Costo de materiales por equipo</h2><div id="meq"></div></div>
-    <div class="card"><h2>Últimas OT</h2><div id="ult"></div></div>
-  </div>
+    <div class="card"><h2>Costo de materiales por equipo</h2><div id="meq"></div></div></div></section>
+  <section data-sec="ots" hidden><div class="card"><input id="q" type="search" placeholder="Buscar por equipo, trabajo, tipo o sistema" style="width:100%;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:15px;background:var(--bg);color:var(--ink);margin-bottom:8px"><div id="ult"></div></div></section>
 </main>
 <script>
 {
@@ -169,18 +176,36 @@ function pintar(){
   const corrAll=base.filter(isCorr).slice().sort((a,b)=>a._f-b._f),rp=corrAll.filter((r,i)=>r._f>=ini&&r._f<=fin&&corrAll.slice(0,i).some(x=>U(x.bien)===U(r.bien)&&U(x.sistema)===U(r.sistema)&&U(r.sistema)&&(r._f-x._f)/864e5<=30&&r._f>x._f));
   const mo=rows.reduce((a,r)=>a+num(r.horas_hombre),0)*TAR;
   const mbase=MATS.filter(m=>(!ti||m.equipo===ti)&&(!eq||m.bien===eq)),mats=mbase.filter(m=>m.f>=ini&&m.f<=fin),mc=mats.reduce((a,m)=>a+m.costo,0);
-  $('kpis').innerHTML=[
-    ['Disponibilidad mecánica',pct(k.dm),'Meta '+pct(meta),k.dm==null?'':k.dm>=meta?'ok':k.dm>=meta-0.05?'warn':'bad'],
-    ['MTTR',h1(k.mttr),'Tiempo medio de reparación',''],['MTBF',h1(k.mtbf),'Tiempo medio entre fallas',''],
-    ['OT registradas',k.n,k.nf+' correctivas',''],['% Preventivo',k.n?pct(k.prev/k.n):'—','Meta ≥ 60%',k.n?(k.prev/k.n>=0.6?'ok':'warn'):''],
-    ['% Programado',k.n?pct(k.prog/k.n):'—','Programado vs no programado',''],['Horas de parada',h1(k.par),'de '+Math.round(k.hp)+' h programadas',''],
-    ['Backlog pendiente',blp,blogT+' generados · '+(blogT-blp)+' atendidos',blp?'warn':'ok'],
-    ['Cumplimiento de PM',pc.n?pct(pc.ok/pc.n):'—',pc.ok+' de '+pc.n+' PM programados · meta ≥ 90%',pc.n?(pc.ok/pc.n>=0.9?'ok':pc.ok/pc.n>=0.8?'warn':'bad'):''],
-    ['Backlog en semanas',bls.toFixed(1),Math.round(blh)+' HH pendientes · sano: 2 a 4',bls>4?'bad':bls<2&&blh>0?'warn':bls?'ok':''],
-    ['Fallas repetitivas',k.nf?pct(rp.length/k.nf):'—',rp.length+' de '+k.nf+' fallas · meta ≤ 5%',k.nf?(rp.length/k.nf<=0.05?'ok':rp.length/k.nf<=0.1?'warn':'bad'):''],
-    ['Costo de mantenimiento',money(mc+mo),'MO '+money(mo)+' + materiales '+money(mc),''],
-    ['Costo por OT',k.n?money((mc+mo)/k.n):'—','promedio del periodo','']
-  ].map(([t,v,s,c])=>'<div class="k '+c+'"><small>'+t+'</small><b>'+v+'</b><span>'+s+'</span></div>').join('');
+  // periodo anterior (mismo largo) para comparar
+  const len=fin-ini,pIni=new Date(ini.getTime()-len-1),pFin=new Date(ini.getTime()-1),prow=base.filter(r=>r._f>=pIni&&r._f<=pFin);
+  const pk=kpis(prow,nEq,pIni,pFin),ppc=pmCumple(progF,pIni,pFin),pmo=prow.reduce((a,r)=>a+num(r.horas_hombre),0)*TAR,pmc=mbase.filter(m=>m.f>=pIni&&m.f<=pFin).reduce((a,m)=>a+m.costo,0);
+  const prp=corrAll.filter((r,i)=>r._f>=pIni&&r._f<=pFin&&corrAll.slice(0,i).some(x=>U(x.bien)===U(r.bien)&&U(x.sistema)===U(r.sistema)&&U(r.sistema)&&(r._f-x._f)/864e5<=30&&r._f>x._f));
+  $('cmp').textContent=prow.length?'▲▼ comparado con el periodo anterior ('+pIni.toLocaleDateString('es-PE')+' – '+pFin.toLocaleDateString('es-PE')+')':'';
+  // d: [actual, anterior, mayorEsMejor, formato]
+  const dl=(a,b,up,f)=>{if(a==null||b==null||!prow.length||!isFinite(a)||!isFinite(b))return '';const df=a-b;if(Math.abs(df)<1e-9)return '<i class="d eq">=</i>';const good=up?df>0:df<0;return '<i class="d '+(good?'up':'dn')+'">'+(df>0?'▲':'▼')+' '+f(Math.abs(df))+'</i>'};
+  const P=x=>(x*100).toFixed(1)+' pts',H=x=>(x>=100?Math.round(x):x.toFixed(1))+' h',N=x=>Math.round(x)+'',M=x=>money(x);
+  const C={
+    dm:['Disponibilidad mecánica',pct(k.dm),'Meta '+pct(meta),k.dm==null?'':k.dm>=meta?'ok':k.dm>=meta-0.05?'warn':'bad',dl(k.dm,pk.dm,1,P)],
+    mtbf:['MTBF',h1(k.mtbf),'Tiempo medio entre fallas','',dl(k.mtbf,pk.mtbf,1,H)],
+    mttr:['MTTR',h1(k.mttr),'Tiempo medio de reparación','',dl(k.mttr,pk.mttr,0,H)],
+    pm:['Cumplimiento de PM',pc.n?pct(pc.ok/pc.n):'—',pc.ok+' de '+pc.n+' PM · meta ≥ 90%',pc.n?(pc.ok/pc.n>=0.9?'ok':pc.ok/pc.n>=0.8?'warn':'bad'):'',pc.n&&ppc.n?dl(pc.ok/pc.n,ppc.ok/ppc.n,1,P):''],
+    bls:['Backlog en semanas',bls.toFixed(1),Math.round(blh)+' HH pendientes · sano: 2 a 4',bls>4?'bad':bls<2&&blh>0?'warn':bls?'ok':'',''],
+    cos:['Costo de mantenimiento',money(mc+mo),'MO '+money(mo)+' + materiales '+money(mc),'',dl(mc+mo,pmc+pmo,0,M)],
+    nf:['Fallas (correctivas)',k.nf,'en '+k.n+' OT registradas','',dl(k.nf,pk.nf,0,N)],
+    rep:['Fallas repetitivas',k.nf?pct(rp.length/k.nf):'—',rp.length+' de '+k.nf+' fallas · meta ≤ 5%',k.nf?(rp.length/k.nf<=0.05?'ok':rp.length/k.nf<=0.1?'warn':'bad'):'',k.nf&&pk.nf?dl(rp.length/k.nf,prp.length/pk.nf,0,P):''],
+    par:['Horas de parada',h1(k.par),'de '+Math.round(k.hp)+' h programadas','',dl(k.par,pk.par,0,H)],
+    prev:['% Preventivo',k.n?pct(k.prev/k.n):'—','Meta ≥ 60%',k.n?(k.prev/k.n>=0.6?'ok':'warn'):'',k.n&&pk.n?dl(k.prev/k.n,pk.prev/pk.n,1,P):''],
+    prog:['% Programado',k.n?pct(k.prog/k.n):'—','Programado vs no programado','',k.n&&pk.n?dl(k.prog/k.n,pk.prog/pk.n,1,P):''],
+    blp:['Backlog pendiente',blp,blogT+' generados · '+(blogT-blp)+' atendidos',blp?'warn':'ok',''],
+    n:['OT registradas',k.n,k.nf+' correctivas · '+k.prev+' preventivas','',dl(k.n,pk.n,1,N)],
+    cot:['Costo por OT',k.n?money((mc+mo)/k.n):'—','promedio del periodo','',k.n&&pk.n?dl((mc+mo)/k.n,(pmc+pmo)/pk.n,0,M):''],
+    mat:['Costo de materiales',money(mc),mats.length+' consumos','',dl(mc,pmc,0,M)],
+    mo:['Costo de mano de obra',money(mo),Math.round(mo/(TAR||1))+' HH × '+MON+' '+TAR,'',dl(mo,pmo,0,M)]};
+  const card=k2=>{const[t,v,s,c,dd]=C[k2];return '<div class="k '+c+'"><small>'+t+'</small><b>'+v+'</b>'+(dd?'<em class="dl">'+dd+'</em>':'')+'<span>'+s+'</span></div>'};
+  $('kRes').innerHTML=['dm','mtbf','mttr','pm','bls','cos'].map(card).join('');
+  $('kCon').innerHTML=['nf','rep','par','dm'].map(card).join('');
+  $('kPla').innerHTML=['pm','prev','prog','blp','bls','n'].map(card).join('');
+  $('kCos').innerHTML=['cos','cot','mat','mo'].map(card).join('');
   // tendencia mensual
   const ms=[...new Set(base.map(r=>ym(r._f)))].sort().slice(-6);
   $('trend').innerHTML=ms.length?'<div class="cols">'+ms.map(m=>{const[a,b]=m.split('-');const i=new Date(+a,b-1,1),f=new Date(+a,+b,0,23,59,59),now=new Date();const kk=kpis(base.filter(r=>ym(r._f)===m),nEq,i,f<now?f:now);
@@ -192,11 +217,11 @@ function pintar(){
   const dias=Math.max(1,Math.round((fin-ini)/864e5)),hp=dias*HPD,pe=new Map();rows.forEach(r=>{const b=U(r.bien);pe.set(b,(pe.get(b)||0)+num(r.horas_parada))});
   $('peor').innerHTML=bars([...pe].map(([b,p])=>[b,Math.max(0,(hp-p)/hp)*100]).sort((a,b)=>a[1]-b[1]).slice(0,8).map(([b,v])=>[b,v,v>=meta*100?'var(--ok)':v>=meta*100-5?'var(--warn)':'var(--bad)']),v=>v.toFixed(1)+'%',100);
   const col={ALTA:'var(--bad)',MEDIA:'var(--warn)',BAJA:'var(--ok)'};
-  $('blog').innerHTML=bars(cuenta(rows.filter(r=>U(r.backlog)==='SI'),r=>r.prioridad).map(([p,v])=>[p,v,col[p]]));
+  $('blog').innerHTML=bars(cuenta(blPend,r=>r.prioridad).map(([p,v])=>[p,v,col[p]]));
   const hh=new Map();rows.forEach(r=>{const t=U(r.tipo)||'SIN DATO';hh.set(t,(hh.get(t)||0)+num(r.horas_hombre))});
   $('hh').innerHTML=bars([...hh].sort((a,b)=>b[1]-a[1]),v=>Math.round(v)+' h');
   const pms=[...new Set(progF.filter(p=>p._f<=new Date()).map(p=>ym(p._f)))].sort().slice(-6);
-  $('pmm').innerHTML=pms.length?'<div class="cols">'+pms.map(x=>{const[a,b]=x.split('-');const c=pmCumple(progF,new Date(+a,b-1,1),new Date(+a,+b,0,23,59,59));const v=c.n?c.ok/c.n:0;
+  $('pmm').innerHTML=pms.length?'<div class="cols">'+pms.map(x=>{const[a,b]=x.split('-');const c=pmCumple(progF,new Date(+a,b-1,1),new Date(+a,+b,0,23,59,59));const v=c.n?c.ok/c.n:0;if(!c.n)return '<div><b>—</b><i style="height:0"></i>'+ymTxt(x).slice(0,3)+'</div>';
     return '<div><b>'+(v*100).toFixed(0)+'%</b><i style="height:'+Math.max(4,v*100)+'%;background:'+(v>=0.9?'var(--ok)':v>=0.8?'var(--warn)':'var(--bad)')+'"></i>'+ymTxt(x).slice(0,3)+'</div>'}).join('')+'</div>':'<p class="empty">Sin programa de PM cargado.</p>';
   $('pmv').innerHTML=pc.venc.length?'<table><tr><th>Equipo</th><th>PM</th><th class="n">Programado</th></tr>'+pc.venc.sort((a,b)=>a._f-b._f).slice(0,8).map(p=>'<tr><td>'+esc(p.bien)+'</td><td>'+esc(p.pm)+'</td><td class="n">'+p._f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td></tr>').join('')+'</table>'+(pc.venc.length>8?'<p class="empty">… y '+(pc.venc.length-8)+' más</p>':''):'<p class="empty">Ningún PM vencido en este periodo. 👍</p>';
   const cm=[...new Set(base.map(r=>ym(r._f)).concat(mbase.map(m=>ym(m.f))))].sort().slice(-6);
@@ -208,9 +233,13 @@ function pintar(){
   $('mtop').innerHTML=tm.size?'<table><tr><th>Material</th><th class="n">Cant.</th><th class="n">Costo</th></tr>'+[...tm].sort((a,b)=>b[1].c-a[1].c||b[1].q-a[1].q).slice(0,8).map(([n,o])=>'<tr><td>'+esc(n)+'</td><td class="n">'+(Math.round(o.q*10)/10)+' '+esc(o.u)+'</td><td class="n">'+(o.c?money(o.c):'—')+'</td></tr>').join('')+'</table>':'<p class="empty">Sin consumos en este periodo.</p>';
   const ce=new Map();mats.forEach(m=>ce.set(m.bien,(ce.get(m.bien)||0)+m.costo));
   $('meq').innerHTML=bars([...ce].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8),money);
-  const ult=rows.slice().sort((a,b)=>b._f-a._f).slice(0,8);
-  $('ult').innerHTML=ult.length?'<table><tr><th>Fecha</th><th>Equipo</th><th>Tipo</th><th class="n">Parada</th></tr>'+ult.map(r=>'<tr><td>'+r._f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(U(r.bien))+'</td><td>'+esc(U(r.tipo))+'</td><td class="n">'+h1(num(r.horas_parada))+'</td></tr>').join('')+'</table>':'<p class="empty">Sin OT en este periodo.</p>';
+  LAST=rows;ots();
 }
+let LAST=[];
+function ots(){const q=U($('q').value),L=LAST.filter(r=>!q||[r.bien,r.equipo,r.trabajo,r.tipo,r.sistema,r.componente].some(x=>U(x).includes(q))).sort((a,b)=>b._f-a._f);
+  $('ult').innerHTML=L.length?'<p class="empty" style="margin:0 0 6px">'+L.length+' OT'+(L.length>60?' · se muestran las 60 más recientes':'')+'</p><table><tr><th>Fecha</th><th>Equipo</th><th>Trabajo</th><th class="n">Parada</th></tr>'+L.slice(0,60).map(r=>'<tr><td>'+r._f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(U(r.bien))+'<br><small style="color:var(--mut)">'+esc(U(r.tipo))+'</small></td><td>'+esc(U(r.trabajo))+'</td><td class="n">'+h1(num(r.horas_parada))+'</td></tr>').join('')+'</table>':'<p class="empty">Sin OT para mostrar.</p>'}
+$('q').oninput=ots;
+$('secs').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;$('secs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('[data-sec]').forEach(s=>s.hidden=s.dataset.sec!==b.dataset.s);window.scrollTo({top:0})};
 $('per').onchange=pintar;$('eq').onchange=pintar;$('ti').onchange=()=>{fillEq();pintar()};
 cargar();
 }
