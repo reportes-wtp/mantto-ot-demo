@@ -47,6 +47,28 @@ window.CFG = {
                'CONDICIONES DE TRABAJO SEVERAS', 'DEFECTO DE FABRICA / MONTAJE', 'REPUESTO DE MALA CALIDAD',
                'ACCIDENTE / GOLPE', 'OTRO'],
 
+  // --- Materiales: catálogo con precio para el costeo ---
+  // [descripción, unidad, N° de parte, precio unitario]. Si un material no está aquí, igual se registra (sin costo).
+  moneda: 'S/',
+  unidades: ['UND', 'GLN', 'LT', 'KG', 'M', 'M2', 'PAR', 'JGO', 'KIT', 'CJA', 'RLL', 'BLS', 'PZA'],
+  materiales: [
+    ['ACEITE MOTOR 15W40', 'GLN', '', 85],
+    ['ACEITE HIDRAULICO ISO 68', 'GLN', '', 70],
+    ['ACEITE TRANSMISION 30W', 'GLN', '', 80],
+    ['GRASA MULTIPROPOSITO EP2', 'KG', '', 22],
+    ['REFRIGERANTE 50/50', 'GLN', '', 45],
+    ['FILTRO DE ACEITE MOTOR', 'UND', '1R-0750', 95],
+    ['FILTRO DE COMBUSTIBLE', 'UND', '1R-0762', 110],
+    ['FILTRO DE AIRE PRIMARIO', 'UND', '6I-2501', 240],
+    ['FILTRO HIDRAULICO', 'UND', '1G-8878', 180],
+    ['TRAPO INDUSTRIAL', 'KG', '', 8],
+    ['DESENGRASANTE', 'GLN', '', 35],
+    ['BOMBA DE AGUA', 'UND', '', 1450],
+    ['FAJA DEL ALTERNADOR', 'UND', '', 120],
+    ['MANGUERA HIDRAULICA 1/2"', 'M', '', 65],
+    ['PASTILLAS DE FRENO', 'JGO', '', 380]
+  ],
+
   // --- Equipos (si la base no tiene hoja MASTER, se usa esta lista) ---
   // [equipo, N° de bien / código, placa, serie, marca, modelo]
   equipos: [
