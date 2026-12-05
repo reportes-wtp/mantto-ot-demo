@@ -42,6 +42,8 @@ label b{color:var(--red)}
 input,select,textarea{width:100%;font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 input[type=text],textarea{text-transform:uppercase}
 textarea{min-height:96px;resize:vertical;line-height:1.4}
+.tsel{display:flex;gap:6px;margin-top:6px}.tsel select,#supSel{flex:1;font-size:14px;min-width:0}.tsel button{min-width:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{font:13px Inter,sans-serif;padding:7px 10px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);cursor:pointer}.chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
 .bad{border-color:var(--red);box-shadow:0 0 0 2px rgba(232,65,43,.25)}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
 .hint{font-size:13px;color:var(--mut);margin:6px 0 0}
@@ -100,7 +102,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.4</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.5.4</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -113,7 +115,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
       <div><label for="ot">N° de OT</label><input type="text" id="ot" inputmode="numeric" placeholder="7920413"></div>
       <div><label for="estado">Estado de OT</label><select id="estado"><option>Creada</option><option>En proceso</option><option>Completada</option><option>Cerrada</option></select></div>
       <div><label for="equipo">Equipo</label><input type="text" id="equipo" list="l_equipo" placeholder="EXCAVADORA"></div>
-      <div><label for="bien">Código / N° de equipo <b>*</b></label><input type="text" id="bien" list="l_bien" placeholder="EQ-1001"></div>
+      <div><label for="bien">Código / N° de equipo <b>*</b></label><input type="text" id="bien" list="l_bien" placeholder="CAR-003"></div>
       <div><label for="tipo">Tipo de mantenimiento</label><select id="tipo"></select></div>
       <div><label for="frente">Frente de trabajo</label><input type="text" id="frente" list="l_frente"></div>
       <div><label for="horo">Horómetro / Km</label><input type="text" id="horo" inputmode="decimal" placeholder="29413"></div>
@@ -143,8 +145,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <section class="card">
     <h2>Personal y materiales</h2>
     <div class="g">
-      <div><label for="trab">Trabajadores</label><textarea id="trab" placeholder="Uno por línea"></textarea></div>
-      <div><label for="sup">Supervisor / capataz</label><input type="text" id="sup" list="l_sup"></div>
+      <div><label for="trab">Trabajadores</label><textarea id="trab" placeholder="Uno por línea" hidden></textarea><div id="trabSel"></div><button class="btn" type="button" id="trabAdd" style="margin-top:8px">+ Agregar trabajador</button></div>
+      <div><label for="sup">Supervisor / capataz</label><input type="text" id="sup" list="l_sup" hidden><select id="supSel"></select></div>
       <div class="full"><label>Materiales / insumos / repuestos usados</label><div id="reps"></div><button class="btn" id="addRep" type="button">+ Agregar material</button><p class="hint" style="margin:6px 0 0">Uno por uno: material, unidad y cantidad (el N° de parte es opcional). Sirve para el análisis de consumo y costo.</p></div>
       <div class="full"><label for="obs">Observaciones</label><textarea id="obs"></textarea></div>
       <div><label for="eqest">Estado de equipo</label><select id="eqest"><option>OPERATIVO</option><option>INOPERATIVO</option><option>OPERATIVO CON RESTRICCIONES</option></select></div>
@@ -328,10 +330,10 @@ $('grid').addEventListener('click',e=>{
   else{const j=a==='l'?i-1:i+1;[photos[i],photos[j]]=[photos[j],photos[i]]}
   render();
 });
-function addFiles(list){
+async function addFiles(list){
   const imgs=[...list].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|heic|webp)$/i.test(f.name));
   const room=MAX-photos.length;
-  imgs.slice(0,room).forEach(f=>photos.push({id:++uid,file:f,url:URL.createObjectURL(f)}));
+  for(const f of imgs.slice(0,room)){let b=f;try{b=new Blob([await f.arrayBuffer()],{type:f.type||'image/jpeg'})}catch(e){}photos.push({id:++uid,file:b,url:URL.createObjectURL(b)})}
   if(imgs.length>room)msg('Solo se agregaron '+room+'. El máximo es '+MAX+' fotos.',true);else msg(photos.length+' foto(s) listas.');
   render();
 }
@@ -353,11 +355,12 @@ const fdate=v=>{if(!v)return'';const[a,m,d]=v.split('-');return d+'/'+m+'/'+a};
 function loadImg(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('img'));im.src=url})}
 const PW=595.28,PH=841.89,MX=48,TOP=74,BOT=800,GX=22,GY=16;
 const CW=(PW-2*MX-GX)/2,CH=(BOT-TOP-2*GY)/3,SC=3;
-async function cellJpg(url){
-  const im=await loadImg(url);
+const fileUrl=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
+async function cellJpg(url,file){
+  let im;try{im=await loadImg(url)}catch(e){if(!file)throw e;try{im=await createImageBitmap(file)}catch(e2){im=await loadImg(await fileUrl(file))}}
   const w=Math.round(CW*SC),h=Math.round(CH*SC),c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);
-  const iw=im.naturalWidth,ih=im.naturalHeight,s=mode==='cover'?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih);
+  const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,s=mode==='cover'?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih);
   const dw=iw*s,dh=ih*s;x.imageSmoothingQuality='high';x.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);
   const d=c.toDataURL('image/jpeg',0.82);c.width=c.height=0;return d;
 }
@@ -417,7 +420,7 @@ function otPage(doc,v,s1,s2){
   row('ESTADO DE EQUIPO',v.eqest);
   band('FIRMA DE RESPONSABLES');
   h=756-y;const half=W/2;
-  [[s1,String(fl[0]).toUpperCase(),v.trab.split('\n')[0]||''],[s2,String(fl[1]).toUpperCase(),v.sup]].forEach(([s,lab,nm],i)=>{
+  [[s1,String(fl[0]).toUpperCase(),(v.trab.split('\n')[0]||'').split(' – ')[0]],[s2,String(fl[1]).toUpperCase(),String(v.sup||'').split(' – ')[0]]].forEach(([s,lab,nm],i)=>{
     const bx=X0+i*half,lineY=y+h-20;
     if(s){let sh=h-30,sw=sh*s.r;if(sw>half-40){sw=half-40;sh=sw/s.r}doc.addImage(s.d,'PNG',bx+(half-sw)/2,lineY-sh,sw,sh)}
     doc.setLineWidth(0.4);doc.line(bx+30,lineY,bx+half-30,lineY);
@@ -448,14 +451,14 @@ $('gen').onclick=async()=>{
       const k=i%PER;
       if(k===0){doc.addPage('a4','p');photoHeader(doc,i/PER+1,n)}
       msg('Procesando foto '+(i+1)+' de '+photos.length+'…');
-      try{const d=await cellJpg(photos[i].url);doc.addImage(d,'JPEG',MX+(k%2)*(CW+GX),TOP+Math.floor(k/2)*(CH+GY),CW,CH,undefined,'FAST')}catch(e){bad++}
+      try{const d=await cellJpg(photos[i].url,photos[i].file);doc.addImage(d,'JPEG',MX+(k%2)*(CW+GX),TOP+Math.floor(k/2)*(CH+GY),CW,CH,undefined,'FAST')}catch(e){bad++;window._fotoErr=String(e&&e.message||e).slice(0,60)}
       bar.style.width=((i+1)/photos.length*100)+'%';
       if(i%4===3)await new Promise(r=>setTimeout(r,0));
     }
     const blob=doc.output('blob'),mb=(blob.size/1048576).toFixed(1);
     remember();lastPdf={blob,name};bajar();
     $('share').hidden=!canShare(blob,name);$('again').hidden=false;
-    const base='PDF listo: '+name+' ('+mb+' MB)'+(bad?' · '+bad+' foto(s) no se pudieron leer':'');
+    const base='PDF listo: '+name+' ('+mb+' MB)'+(bad?' · '+bad+' foto(s) no se pudieron leer ('+(window._fotoErr||'?')+')':'');
     if(BK==='demo'||!SHEET_URL){const rec=record(v,photos.length,name);const db=localDB().filter(x=>x.id!==rec.id);db.push(rec);store.set('ot_db',JSON.stringify(db));origen=null;setTimeout(blUpd,100);msg(base+(BK==='demo'?' · Modo demo: guardada en este celular (ver 📊 KPIs).':' · Falta configurar la base de datos en config.js.'),!!bad)}
     else{msg(base+' · Guardando en Excel…');
       const rec=record(v,photos.length,name);let pdf='';
@@ -505,7 +508,24 @@ function fillCfg(){const m=EQ(),u=a=>[...new Set(a.filter(Boolean))];
   $('l_sup').innerHTML=u([...(CFG.supervisores||[]),...(hist().sup||[])]).map(x=>'<option value="'+esc(x)+'">').join('');
   $('l_cod').innerHTML=(CFG.tecnicos||[]).map(t=>'<option value="'+esc(t[1])+'">'+esc(t[0])+'</option>').join('');}
 $('bien').addEventListener('change',()=>{const r=EQ().find(x=>U(x[1])===U($('bien').value));if(r&&!$('equipo').value){$('equipo').value=r[0];saveDraft()}});
-$('cod').addEventListener('change',()=>{const t=(CFG.tecnicos||[]).find(x=>U(x[1])===U($('cod').value));if(t&&!$('trab').value.includes(t[0])){$('trab').value=($('trab').value.trim()?$('trab').value.trim()+'\n':'')+t[0];saveDraft()}});
+const NM=x=>U(x).split(' – ')[0];
+function supRender(){const sel=$('supSel');if(!sel)return;let cur=U($('sup').value);const L=(CFG.supervisores||[]).map(U);const m=L.find(x=>NM(x)===NM(cur));if(cur&&m&&m!==cur){cur=m;$('sup').value=m;saveDraft()}if(cur&&!L.includes(cur))L.push(cur);
+  sel.innerHTML='<option value="">— Seleccionar supervisor —</option>'+L.map(x=>'<option'+(x===cur?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')}
+$('supSel').addEventListener('change',()=>{$('sup').value=$('supSel').value;$('sup').classList.remove('bad');saveDraft();upd()});
+let TR=null;const TOPT=()=>(CFG.tecnicos||[]).map(t=>U(t[0])+(t[1]?' – '+U(t[1]):''));
+function trabSync(){$('trab').value=TR.filter(Boolean).join('\n');saveDraft();upd()}
+function trabRender(reset){if(reset||!TR){const O0=TOPT();TR=[];$('trab').value.split('\n').map(x=>U(x.trim())).filter(Boolean).forEach(x=>{const m=O0.find(o=>NM(o)===NM(x))||x;if(!TR.some(t=>NM(t)===NM(m)))TR.push(m)});if(!TR.length)TR=[''];if(TR.filter(Boolean).join('\n')!==$('trab').value){$('trab').value=TR.filter(Boolean).join('\n');saveDraft()}}
+  const box=$('trabSel');box.innerHTML='';const O=TOPT();
+  TR.forEach((v,i)=>{const row=document.createElement('div');row.className='tsel';const sel=document.createElement('select');
+    const opts=O.slice();if(v&&!opts.includes(v))opts.push(v);
+    sel.innerHTML='<option value="">— Seleccionar trabajador —</option>'+opts.filter(o=>o===v||!TR.some((x,j)=>j!==i&&NM(x)===NM(o))).map(o=>'<option'+(o===v?' selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('');
+    sel.onchange=()=>{TR[i]=sel.value;trabSync();trabRender()};row.appendChild(sel);
+    if(TR.length>1){const x=document.createElement('button');x.type='button';x.className='btn';x.textContent='✕';x.onclick=()=>{TR.splice(i,1);trabSync();trabRender()};row.appendChild(x)}
+    box.appendChild(row)})}
+$('trabAdd').onclick=()=>{TR.push('');trabRender()};
+$('nueva').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
+setTimeout(()=>{trabRender(true);supRender()},300);if($('dSi'))$('dSi').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
+$('cod').addEventListener('change',()=>{const t=(CFG.tecnicos||[]).find(x=>U(x[1])===U($('cod').value));if(t&&!$('trab').value.includes(t[0])){$('trab').value=($('trab').value.trim()?$('trab').value.trim()+'\n':'')+U(t[0])+(t[1]?' – '+U(t[1]):'');saveDraft();trabRender(true)}});
 async function syncMaster(){if(BK==='demo'||!SHEET_URL||!navigator.onLine)return;const hoy=today();if(store.get('ot_master_dia')===hoy)return;
   try{const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'master'})});const j=await r.json();
     if(j&&j.ok&&Array.isArray(j.rows)&&j.rows.length){const K=[['EQUIPO'],['CODIGO','N° BIEN','N° DE BIEN','BIEN','CÓDIGO'],['PLACA'],['SERIE','N° SERIE'],['MARCA'],['MODELO']];
