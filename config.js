@@ -30,10 +30,10 @@ window.CFG = {
   // --- Listas ---
   tipos: ['PREVENTIVO', 'CORRECTIVO', 'PREDICTIVO', 'INSPECCION', 'ENGRASE', 'LAVADO', 'OTRO'],
   frentes: ['FRENTE NORTE', 'FRENTE SUR', 'PLANTA', 'TALLER'],
-  supervisores: ['CARLOS RAMIREZ', 'LUIS TORRES', 'ANA QUISPE'],
-  tecnicos: [ // [nombre, código]
-    ['JORGE MENDOZA', 'M-101'], ['PEDRO SALAZAR', 'M-102'], ['RAUL HUAMAN', 'M-103'],
-    ['MIGUEL CASTRO', 'E-201'], ['FREDDY LEON', 'S-301']
+  supervisores: ['CARLOS RAMIREZ – SUPERVISOR DE MANTENIMIENTO', 'LUIS TORRES – JEFE DE TALLER', 'ANA QUISPE – PLANNER'],
+  tecnicos: [ // [nombre, cargo]
+    ['JORGE MENDOZA', 'MECÁNICO'], ['PEDRO SALAZAR', 'MECÁNICO'], ['RAUL HUAMAN', 'AYUDANTE MECÁNICO'],
+    ['MIGUEL CASTRO', 'ELECTRICISTA'], ['FREDDY LEON', 'SOLDADOR']
   ],
   sistemas: {
     'MOTOR': ['BOMBA DE AGUA', 'TURBO', 'INYECTORES', 'RADIADOR', 'ALTERNADOR', 'ARRANCADOR', 'FILTROS', 'FAJAS'],
