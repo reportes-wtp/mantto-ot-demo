@@ -32,7 +32,7 @@ window.CFG = {
 
   // --- Listas ---
   tipos: ['PREVENTIVO', 'CORRECTIVO', 'PREDICTIVO', 'INSPECCION', 'ENGRASE', 'LAVADO', 'OTRO'],
-  frentes: ['FRENTE NORTE', 'FRENTE SUR', 'PLANTA', 'TALLER'],
+  frentes: ['TALLER', 'FRENTE NORTE', 'FRENTE SUR', 'CANTERA', 'PLANTA'],
   supervisores: ['CARLOS RAMIREZ – SUPERVISOR DE MANTENIMIENTO', 'LUIS TORRES – JEFE DE TALLER', 'ANA QUISPE – PLANNER'],
   tecnicos: [ // [nombre, cargo, código]
     ['JORGE MENDOZA', 'MECÁNICO', 'MEC-01'], ['PEDRO SALAZAR', 'MECÁNICO', 'MEC-02'], ['RAUL HUAMAN', 'AYUDANTE MECÁNICO', 'AYU-01'],
@@ -81,22 +81,24 @@ window.CFG = {
 
   // --- Equipos (si la base no tiene hoja MASTER, se usa esta lista) ---
   // [equipo, N° de bien / código, placa, serie, marca, modelo]
-  equipos: [
-    ['EXCAVADORA', 'EQ-1001', '', 'CAT0320GX01', 'CATERPILLAR', '320 GX'],
-    ['EXCAVADORA', 'EQ-1002', '', 'CAT0336DX02', 'CATERPILLAR', '336'],
-    ['CARGADOR FRONTAL', 'EQ-1003', '', 'KMT0WA380', 'KOMATSU', 'WA380'],
-    ['RETROEXCAVADORA', 'EQ-1004', '', 'JCB3CX0098', 'JCB', '3CX'],
-    ['RODILLO COMPACTADOR', 'EQ-1005', '', 'DYN0CA25', 'DYNAPAC', 'CA250'],
-    ['MOTONIVELADORA', 'EQ-1006', '', 'CAT0140K', 'CATERPILLAR', '140K'],
-    ['VOLQUETE', 'EQ-1007', 'ABC-123', 'VOL0FMX01', 'VOLVO', 'FMX 440'],
-    ['VOLQUETE', 'EQ-1008', 'ABC-124', 'VOL0FMX02', 'VOLVO', 'FMX 440'],
-    ['CAMION GRUA', 'EQ-1009', 'ABD-210', 'HIN0500', 'HINO', '500 GH'],
-    ['CAMIONETA', 'EQ-1010', 'ABE-330', 'TOY0HLX10', 'TOYOTA', 'HILUX'],
-    ['CISTERNA DE AGUA', 'EQ-1011', 'ABF-450', 'INT07600', 'INTERNATIONAL', '7600'],
-    ['GENERADOR', 'EQ-1012', '', 'CUM0C150', 'CUMMINS', 'C150D6'],
-    ['TORRE DE ILUMINACION', 'EQ-1013', '', 'ATC0HL6', 'ATLAS COPCO', 'HILIGHT H6+'],
-    ['COMPRESOR DE AIRE', 'EQ-1014', '', 'SUL0185', 'SULLAIR', '185'],
-    ['MANLIFT', 'EQ-1015', '', 'GEN0S65', 'GENIE', 'S-65']
+  equipos: [   // los mismos equipos del demo de pre-uso, para que las dos apps conversen
+    ['CARGADOR FRONTAL', 'CF-01', '', '', 'CATERPILLAR', '950'],
+    ['EXCAVADORA', 'EX-01', '', '', 'CATERPILLAR', '326'],
+    ['EXCAVADORA', 'EX-02', '', '', 'KOMATSU', 'PC210'],
+    ['MOTONIVELADORA', 'MN-01', '', '', 'CATERPILLAR', '140'],
+    ['RETROEXCAVADORA', 'RT-01', '', '', 'CATERPILLAR', '420'],
+    ['RODILLO VIBRATORIO', 'RD-01', '', '', 'CATERPILLAR', 'CS11'],
+    ['CAMIÓN VOLQUETE', 'VQ-01', 'ABC-101', '', 'MERCEDES BENZ', 'AROCS'],
+    ['CAMIÓN VOLQUETE', 'VQ-02', 'ABC-102', '', 'MERCEDES BENZ', 'AROCS'],
+    ['CAMIÓN VOLQUETE', 'VQ-03', 'ABC-103', '', 'VOLVO', 'FMX'],
+    ['CISTERNA DE AGUA', 'CS-01', 'ABC-201', '', 'MERCEDES BENZ', 'ATEGO'],
+    ['CISTERNA DE COMBUSTIBLE', 'CC-01', 'ABC-301', '', 'VOLKSWAGEN', '17.210'],
+    ['CAMIONETA', 'CM-01', 'ABC-401', '', 'TOYOTA', 'HILUX'],
+    ['CAMIONETA', 'CM-02', 'ABC-402', '', 'TOYOTA', 'HILUX'],
+    ['MINIBÚS', 'MB-01', 'ABC-501', '', 'TOYOTA', 'HIACE'],
+    ['GRUPO ELECTRÓGENO', 'GE-01', '', '', 'CUMMINS', 'C150'],
+    ['MOTOSOLDADORA', 'MS-01', '', '', 'LINCOLN', 'VANTAGE 500'],
+    ['COMPRESOR', 'CP-01', '', '', 'ATLAS COPCO', 'XAS 185']
   ]
 };
 
