@@ -102,7 +102,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.1</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.2</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -565,7 +565,9 @@ const PU=CFG.preuso||{},PU_DEMO=BK==='demo'||!PU.url;
 function puDb(){try{return JSON.parse(store.get('pu_demo_db')||'null')}catch(e){return null}}
 async function puApi(a,d){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const r=await fetch(PU.url,{method:'POST',body:JSON.stringify(Object.assign({accion:a,clave:PU.clave||''},d)),signal:c.signal});clearTimeout(t);return await r.json()}catch(e){return{ok:false}}}
 const AV_OPEN=e=>!['ATENDIDO','ANULADO'].includes(U(e));
-async function avRows(){if(PU_DEMO){const d=puDb();return d&&d.AVISOS?d.AVISOS.filter(a=>AV_OPEN(a.estado)):[]}
+async function avRows(){if(PU_DEMO){const d=puDb();if(!d||!d.AVISOS)return[];
+    const ult=c=>{let b=null;(d.PREUSOS||[]).forEach(p=>{if(p.codigo!==c)return;const v=p.hf!==''&&p.hf!=null?+p.hf:+p.hi;if(isFinite(v)&&(!b||p.fecha+p.hora>b.k))b={k:p.fecha+p.hora,v}});return b?b.v:''};
+    return d.AVISOS.filter(a=>AV_OPEN(a.estado)).map(a=>{const e=(d.EQUIPOS||[]).find(x=>x.codigo===a.codigo)||{};return Object.assign({},a,{horo:a.horo!==''&&a.horo!=null?a.horo:ult(a.codigo),unidad:a.unidad||e.unidad||'',frente:e.frente||''})})}
   if(!PU.url)return[];const j=await puApi('avisosOT');if(j.ok){store.set('pu_av_cache',JSON.stringify(j.rows));return j.rows}try{return JSON.parse(store.get('pu_av_cache')||'[]')}catch(e){return[]}}
 async function avFoto(a){if(!a.foto)return'';if(PU_DEMO){try{const db=await new Promise((res,rej)=>{const r=indexedDB.open('preuso_demo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
     return await new Promise(res=>{const q=db.transaction('f').objectStore('f').get(a.foto);q.onsuccess=()=>res(q.result||'');q.onerror=()=>res('')})}catch(e){return''}}
@@ -604,7 +606,7 @@ $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]'
   avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
   $('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('falla').value=U(a.desc);
   const sg=sugerir(a.desc);$('trabajo').value=sg.trab.slice(0,90);if($('prog'))$('prog').value='NO PROGRAMADO';
-  if(a.horo!==''&&a.horo!=null){$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad)}
+  if(a.horo!==''&&a.horo!=null)$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad);if(a.frente&&!$('frente').value)$('frente').value=U(a.frente);
   if(sg.sist&&[...$('sist').options].some(o=>o.value===sg.sist)){$('sist').value=sg.sist;compList();$('comp').value=sg.comp}
   if(sg.modo&&[...$('modo').options].some(o=>o.value===sg.modo))$('modo').value=sg.modo;
   if(a.crit==='INOPERATIVO'&&a.fecha&&a.hora){$('pini').value=String(a.fecha).slice(0,10)+'T'+String(a.hora).slice(0,5);$('eqest').value='INOPERATIVO'}
