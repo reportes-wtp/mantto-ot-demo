@@ -41,7 +41,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 label b{color:var(--red)}
 input,select,textarea{width:100%;font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 input[type=text],textarea{text-transform:uppercase}
-input[readonly]{background:transparent;border-style:dashed;font-weight:600}
+input[readonly],select:disabled{background:transparent;border-style:dashed;font-weight:600;opacity:1;color:var(--ink)}
 textarea{min-height:96px;resize:vertical;line-height:1.4}
 .tsel{display:flex;gap:6px;margin-top:6px}.tsel select,#supSel{flex:1;font-size:14px;min-width:0}.tsel button{min-width:44px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{font:13px Inter,sans-serif;padding:7px 10px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);cursor:pointer}.chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.4</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.5</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -610,11 +610,15 @@ function accion(desc){let d=U(desc).replace(/^(PRE-USO RECHAZADO|AVISO|NOTA)\s*:
 let AV=[];
 async function avUpd(){AV=await avRows();const usados=new Set(localDB().concat(pend()).map(r=>r.aviso_preuso).filter(Boolean));AV=AV.filter(a=>!usados.has(a.id)||(avi&&a.id===avi.id));
   const inop=AV.filter(a=>a.crit==='INOPERATIVO').length;$('avb').hidden=!AV.length||!!avi;$('avbT').textContent='🔧 '+AV.length+' aviso'+(AV.length>1?'s':'')+' de falla del pre-uso'+(inop?' ('+inop+' inoperativo'+(inop>1?'s':'')+')':'');
-  $('avo').hidden=!avi;if(avi)$('avoT').textContent='OT para el aviso de '+avi.codigo+': '+avi.desc}
+  $('avo').hidden=!avi;if(avi)$('avoT').textContent='OT para el aviso de '+avi.codigo+': '+avi.desc;avLock()}
+// Con aviso del pre-uso: código, horómetro y unidad quedan fijos (son los que reportó el operador)
+function avLock(){const on=!!(avi&&avi.horo!==''&&avi.horo!=null);['horo','bien'].forEach(k=>{const el=$(k);el.readOnly=!!avi&&(k==='bien'||on);el.classList.toggle('lock',el.readOnly);el.title=el.readOnly?'Dato del aviso del operador (no se edita)':''});
+  $('unidad').disabled=on;if(on){$('horo').value=avi.horo;if(avi.unidad)$('unidad').value=U(avi.unidad)}
+  let h=$('horoLock');if(!h){h=document.createElement('p');h.id='horoLock';h.className='hint';$('horo').after(h)}h.hidden=!on;h.textContent='Reportado por el operador. Para cambiarlo, quita el aviso.'}
 $('avbB').onclick=()=>{const o={INOPERATIVO:0};$('all').innerHTML=AV.slice().sort((a,b)=>(o[a.crit]??1)-(o[b.crit]??1)).map(a=>'<div class="bli" data-av="'+esc(a.id)+'"><b>'+esc(a.codigo+' · '+a.equipo)+'</b>'+esc(a.desc)+'<br><small>'+esc(a.crit)+' · '+esc(a.estado)+' · '+esc(String(a.fecha).split('-').reverse().join('/'))+' '+esc(a.hora||'')+' · '+esc(a.por)+(a.foto?' · 📷':'')+'</small></div>').join('')||'<p class="hint">Sin avisos abiertos.</p>';$('adlg').classList.add('on')};
 $('adNo').onclick=()=>$('adlg').classList.remove('on');
 $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]');if(!d)return;const a=AV.find(x=>x.id===d.dataset.av);if(!a)return;
-  avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
+  avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit,horo:a.horo!=null?a.horo:'',unidad:a.unidad||''};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
   $('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('falla').value=U(a.desc);
   const sg=sugerir(a.desc);$('trabajo').value=sg.trab.slice(0,90);if($('prog'))$('prog').value='NO PROGRAMADO';
   if(a.horo!==''&&a.horo!=null)$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad);if(a.frente&&!$('frente').value)$('frente').value=U(a.frente);
