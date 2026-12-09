@@ -41,6 +41,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 label b{color:var(--red)}
 input,select,textarea{width:100%;font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 input[type=text],textarea{text-transform:uppercase}
+input[readonly]{background:transparent;border-style:dashed;font-weight:600}
 textarea{min-height:96px;resize:vertical;line-height:1.4}
 .tsel{display:flex;gap:6px;margin-top:6px}.tsel select,#supSel{flex:1;font-size:14px;min-width:0}.tsel button{min-width:44px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{font:13px Inter,sans-serif;padding:7px 10px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);cursor:pointer}.chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
@@ -102,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.2</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.3</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -159,7 +160,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <h2>Control de mantenimiento</h2>
     <p class="hint" style="margin:-6px 0 12px">Estos datos van solo a la base de datos (no salen en el PDF) y alimentan los KPIs: DM, MTTR, MTBF y backlog.</p>
     <div class="g">
-      <div><label for="cod">Código del mecánico</label><input type="text" id="cod" list="l_cod"></div>
+      <div><label for="cod">Código del mecánico <small>(automático)</small></label><input type="text" id="cod" readonly tabindex="-1" placeholder="Sale al elegir los trabajadores"></div>
       <div><label for="turno">Turno</label><select id="turno"><option>DIA</option><option>NOCHE</option></select></div>
       <div><label for="prog">Tipo de evento</label><select id="prog"><option>PROGRAMADO</option><option>NO PROGRAMADO</option></select></div>
       <div><label for="sist">Sistema</label><select id="sist"></select></div>
@@ -168,7 +169,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
       <div><label for="ccat">Causa raíz</label><select id="ccat"></select></div>
       <div><label for="pini">Inicio de parada del equipo</label><input type="datetime-local" id="pini"></div>
       <div><label for="pfin">Equipo liberado</label><input type="datetime-local" id="pfin"></div>
-      <div><label for="hh">Horas hombre</label><input type="number" id="hh" inputmode="decimal" step="0.5" min="0"></div>
+      <div><label for="hh">Horas hombre <small>(calculado)</small></label><input type="text" id="hh" readonly tabindex="-1" placeholder="Duración × trabajadores"></div>
       <div class="full"><p class="hint" id="calc" style="margin:0"></p></div>
       <div><label for="blog">¿Genera backlog?</label><select id="blog"><option>NO</option><option>SI</option></select></div>
       <div><label for="prio">Prioridad</label><select id="prio"><option>MEDIA</option><option>ALTA</option><option>BAJA</option></select></div>
@@ -284,12 +285,14 @@ function calc(){
   const nt=$('trab').value.split('\n').filter(x=>x.trim()).length||1;
   return{dur,par,nt,hhSug:dur!=null?Math.round(dur*nt*100)/100:null};
 }
+function codTrab(){const T=CFG.tecnicos||[];return $('trab').value.split('\n').map(x=>U(x).split(' – ')[0].trim()).filter(Boolean).map(n=>{const t=T.find(r=>U(r[0])===n);return t?(t[2]||t[0]):n}).join(', ')}
 function ctrlUpd(){
   $('blogBox').hidden=$('blog').value!=='SI';
   const c=calc(),t=[];
   if(c.dur!=null)t.push('Duración de la tarea: '+c.dur+' h');
   if(c.par!=null)t.push('Horas de parada: '+c.par+' h');
-  if(c.hhSug!=null&&!$('hh').value)t.push('HH sugeridas: '+c.hhSug+' ('+c.nt+' trabajador'+(c.nt>1?'es':'')+')');
+  $('hh').value=c.hhSug!=null?c.hhSug:'';if(c.hhSug!=null)t.push('HH: '+c.dur+' h × '+c.nt+' trabajador'+(c.nt>1?'es':'')+' = '+c.hhSug+' HH');
+  $('cod').value=codTrab();
   $('calc').textContent=t.join(' · ');
 }
 document.querySelector('main').addEventListener('change',e=>{if(F.includes(e.target.id)){saveDraft();upd();ctrlUpd()}});
@@ -476,7 +479,7 @@ $('gen').onclick=async()=>{
 };
 function record(v,nf,name){
   const c=calc(),nt=c.nt;
-  const hh=$('hh').value?+$('hh').value:c.hhSug;
+  const hh=c.hhSug;
   return{accion:'ot',empresa:CFG.empresa||'',id:otId,registro:new Date().toISOString(),ot:v.ot,trabajo:v.trabajo,estado:v.estado,equipo:v.equipo,bien:v.bien,tipo:v.tipo,frente:v.frente,horometro:v.horo,unidad:v.unidad,
     fecha_inicio:v.fini,hora_inicio:v.hini,fecha_termino:v.ffin,hora_final:v.hfin,duracion_h:c.dur,falla:v.falla,causa:v.causa,descripcion:v.desc,trabajadores:v.trab.split('\n').filter(x=>x.trim()).join(', '),n_trabajadores:nt,
     supervisor:v.sup,materiales:v.mat,costo_materiales:matCosto(),origen_backlog:origen?origen.id:'',aviso_preuso:avi?avi.id:'',observaciones:v.obs,estado_equipo:v.eqest,cod_mecanico:v.cod,turno:v.turno,evento:v.prog,sistema:v.sist,componente:v.comp,modo_falla:v.modo,causa_raiz:v.ccat,
@@ -509,14 +512,14 @@ function fillCfg(){const m=EQ(),u=a=>[...new Set(a.filter(Boolean))];
   $('l_equipo').innerHTML=u(m.map(r=>r[0])).map(x=>'<option value="'+esc(x)+'">').join('');
   $('l_frente').innerHTML=u([...(CFG.frentes||[]),...(hist().frente||[])]).map(x=>'<option value="'+esc(x)+'">').join('');
   $('l_sup').innerHTML=u([...(CFG.supervisores||[]),...(hist().sup||[])]).map(x=>'<option value="'+esc(x)+'">').join('');
-  $('l_cod').innerHTML=(CFG.tecnicos||[]).map(t=>'<option value="'+esc(t[1])+'">'+esc(t[0])+'</option>').join('');}
+  }
 $('bien').addEventListener('change',()=>{const r=EQ().find(x=>U(x[1])===U($('bien').value));if(r&&!$('equipo').value){$('equipo').value=r[0];saveDraft()}});
 const NM=x=>U(x).split(' – ')[0];
 function supRender(){const sel=$('supSel');if(!sel)return;let cur=U($('sup').value);const L=(CFG.supervisores||[]).map(U);const m=L.find(x=>NM(x)===NM(cur));if(cur&&m&&m!==cur){cur=m;$('sup').value=m;saveDraft()}if(cur&&!L.includes(cur))L.push(cur);
   sel.innerHTML='<option value="">— Seleccionar supervisor —</option>'+L.map(x=>'<option'+(x===cur?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')}
 $('supSel').addEventListener('change',()=>{$('sup').value=$('supSel').value;$('sup').classList.remove('bad');saveDraft();upd()});
 let TR=null;const TOPT=()=>(CFG.tecnicos||[]).map(t=>U(t[0])+(t[1]?' – '+U(t[1]):''));
-function trabSync(){$('trab').value=TR.filter(Boolean).join('\n');saveDraft();upd()}
+function trabSync(){$('trab').value=TR.filter(Boolean).join('\n');ctrlUpd();saveDraft();upd()}
 function trabRender(reset){if(reset||!TR){const O0=TOPT();TR=[];$('trab').value.split('\n').map(x=>U(x.trim())).filter(Boolean).forEach(x=>{const m=O0.find(o=>NM(o)===NM(x))||x;if(!TR.some(t=>NM(t)===NM(m)))TR.push(m)});if(!TR.length)TR=[''];if(TR.filter(Boolean).join('\n')!==$('trab').value){$('trab').value=TR.filter(Boolean).join('\n');saveDraft()}}
   const box=$('trabSel');box.innerHTML='';const O=TOPT();
   TR.forEach((v,i)=>{const row=document.createElement('div');row.className='tsel';const sel=document.createElement('select');
@@ -527,8 +530,7 @@ function trabRender(reset){if(reset||!TR){const O0=TOPT();TR=[];$('trab').value.
     box.appendChild(row)})}
 $('trabAdd').onclick=()=>{TR.push('');trabRender()};
 $('nueva').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
-setTimeout(()=>{trabRender(true);supRender()},300);if($('dSi'))$('dSi').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
-$('cod').addEventListener('change',()=>{const t=(CFG.tecnicos||[]).find(x=>U(x[1])===U($('cod').value));if(t&&!$('trab').value.includes(t[0])){$('trab').value=($('trab').value.trim()?$('trab').value.trim()+'\n':'')+U(t[0])+(t[1]?' – '+U(t[1]):'');saveDraft();trabRender(true)}});
+setTimeout(()=>{trabRender(true);supRender();ctrlUpd()},300);if($('dSi'))$('dSi').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
 async function syncMaster(){if(BK==='demo'||!SHEET_URL||!navigator.onLine)return;const hoy=today();if(store.get('ot_master_dia')===hoy)return;
   try{const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'master'})});const j=await r.json();
     if(j&&j.ok&&Array.isArray(j.rows)&&j.rows.length){const K=[['EQUIPO'],['CODIGO','N° BIEN','N° DE BIEN','BIEN','CÓDIGO'],['PLACA'],['SERIE','N° SERIE'],['MARCA'],['MODELO']];
