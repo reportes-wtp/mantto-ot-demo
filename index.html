@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.8</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.9</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -646,6 +646,8 @@ function avEstado(id,est,nOt,nota){const now=new Date(),fh=today()+' '+String(no
 function avCerrar(rec,v){if(!avi)return;const a=avi,nOt=String($('ot').value||rec.id||''),est=U(v.eqest)==='OPERATIVO'?'ATENDIDO':'EN ATENCIÓN';
   avEstado(a.id,est,nOt,U(v.trabajo).slice(0,80));avi=null;saveDraft();setTimeout(avUpd,200)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)avUpd()});
+setInterval(()=>{if(!document.hidden)avUpd()},PU_DEMO?10000:60000);
+window.addEventListener('storage',e=>{if(e.key==='pu_demo_db')avUpd()});
 avUpd();
 function tab(k){const kp=k==='kpi';document.body.classList.toggle('kpi',kp);$('tOt').setAttribute('aria-selected',!kp);$('tKpi').setAttribute('aria-selected',kp);
   if(kp){$('kf').src='dashboard.html?embed=1&t='+Date.now();$('tKpi').scrollIntoView({block:'start'})}history.replaceState(null,'',kp?'#kpis':'#')}
