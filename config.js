@@ -16,6 +16,9 @@ window.CFG = {
   // 'google'    : Google Sheets + Drive (Apps Script). Pegar la URL que termina en /exec
   // 'microsoft' : Excel en OneDrive/SharePoint vía Power Automate. Pegar la URL del flujo HTTP
   backend: { tipo: 'demo', url: '' },
+  // App de pre-uso: la OT lista sus avisos de falla y los actualiza al guardarse.
+  // En modo demo lee los avisos del demo de pre-uso abierto en este mismo celular.
+  preuso: { url: '', clave: '' },
 
   // --- Para los KPIs ---
   horasDia: 10,                        // horas programadas por día de cada equipo (para DM y MTBF)

@@ -102,11 +102,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.5.4</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
   <section class="card">
+    <div class="blb" id="avb" hidden style="background:light-dark(#fdecec,#3a1414);border-color:light-dark(#f2b8b8,#6e2626)"><span id="avbT"></span><button class="btn" type="button" id="avbB">Ver</button></div>
+    <div class="blb" id="avo" hidden style="background:light-dark(#fdecec,#3a1414);border-color:light-dark(#f2b8b8,#6e2626)"><span id="avoT"></span><button class="btn" type="button" id="avoX">Quitar</button></div>
     <div class="blb" id="blb" hidden><span id="blbT"></span><button class="btn" type="button" id="blbB">Ver</button></div>
     <div class="blb" id="blo" hidden style="background:light-dark(#e7f4ee,#12301f);border-color:light-dark(#9fd3b5,#2c6a45)"><span id="bloT"></span><button class="btn" type="button" id="bloX">Quitar</button></div>
     <h2>Datos de la OT</h2>
@@ -205,6 +207,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <button class="btn" id="share" type="button" hidden>Compartir</button><button class="btn" id="again" type="button" hidden>Descargar otra vez</button>
   <button class="btn pri" id="gen" type="button">Generar PDF</button>
 </div></div>
+<div class="dlg" id="adlg"><div style="max-height:80vh;overflow:auto"><h2 style="margin-top:0">Avisos de falla del pre-uso</h2><p class="hint">Fallas reportadas por los operadores. Toca una para crear su OT con el equipo, la falla y la foto ya cargados. Al guardar la OT, el aviso se actualiza solo.</p><div id="all"></div><div class="row"><button class="btn" id="adNo" type="button">Cerrar</button></div></div></div>
 <div class="dlg" id="bdlg"><div style="max-height:80vh;overflow:auto"><h2 style="margin-top:0">Backlog pendiente</h2><p class="hint">Toca uno para crear su OT con los datos ya llenos. Al guardar esa OT, el backlog queda cerrado.</p><div id="bll"></div><div class="row"><button class="btn" id="bdNo" type="button">Cerrar</button></div></div></div>
 <div class="dlg" id="dlg"><div><p style="margin-top:0">¿Empezar una OT nueva? Se borran los datos, firmas y fotos actuales.</p><div class="row"><button class="btn" id="dNo" type="button">Cancelar</button><button class="btn pri" id="dSi" type="button">Sí, nueva OT</button></div></div></div>
 <datalist id="l_trabajo"></datalist><datalist id="l_equipo"></datalist><datalist id="l_bien"></datalist><datalist id="l_frente"></datalist><datalist id="l_sup"></datalist><datalist id="l_cod"></datalist><datalist id="l_comp"></datalist><datalist id="l_mat"></datalist><datalist id="l_trabs"></datalist>
@@ -218,7 +221,7 @@ const EQ=()=>{try{const m=JSON.parse(store0('ot_master')||'null');if(Array.isArr
 function store0(k){try{return localStorage.getItem(k)}catch(e){return null}}
 const F=['trabajo','ot','estado','equipo','bien','tipo','frente','horo','unidad','fini','hini','ffin','hfin','falla','causa','desc','trab','sup','obs','pm','blhh','eqest','cod','turno','prog','sist','comp','modo','ccat','pini','pfin','hh','blog','prio','blogd'];
 const HIST=['trabajo','equipo','bien','frente','sup','cod'];
-let photos=[],uid=0,mode='cover',busy=false,lastPdf=null,reps=[],otId='',origen=null;
+let photos=[],uid=0,mode='cover',busy=false,lastPdf=null,reps=[],otId='',origen=null,avi=null;
 const newId=()=>'OT-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
 let LOGO_B='',LOGO_B_R=1,LOGO_P='',LOGO_P_R=1;
 async function logoData(src){if(!src)return null;try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
@@ -239,9 +242,9 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 // borrador
 function loadDraft(){let d={};try{d=JSON.parse(store.get('ot_draft')||'{}')}catch(e){}
   for(const k of F)if(d[k]!=null)$(k).value=d[k];
-  reps=Array.isArray(d.reps)?d.reps.map(r=>({des:r.des||'',und:r.und||'UND',can:r.can||'',par:r.par||r.cod||''})):[];origen=d.origen||null;otId=d.id||newId();renderReps();ctrlUpd();
+  reps=Array.isArray(d.reps)?d.reps.map(r=>({des:r.des||'',und:r.und||'UND',can:r.can||'',par:r.par||r.cod||''})):[];origen=d.origen||null;avi=d.avi||null;otId=d.id||newId();renderReps();ctrlUpd();
   if(!$('fini').value)$('fini').value=today();if(!$('ffin').value)$('ffin').value=$('fini').value;}
-function saveDraft(){const d={id:otId,reps,origen};for(const k of F)d[k]=$(k).value;store.set('ot_draft',JSON.stringify(d))}
+function saveDraft(){const d={id:otId,reps,origen,avi};for(const k of F)d[k]=$(k).value;store.set('ot_draft',JSON.stringify(d))}
 function hist(){let h={};try{h=JSON.parse(store.get('ot_hist')||'{}')}catch(e){}return h}
 function fillLists(){const h=hist();if(typeof fillCfg==='function')setTimeout(fillCfg,0);for(const k of ['trabajo'])$('l_'+k).innerHTML=(h[k]||[]).map(v=>'<option value="'+v.replace(/"/g,'&quot;')+'">').join('')}
 function remember(){const h=hist();for(const k of HIST){const v=$(k).value.trim().toUpperCase();if(!v)continue;h[k]=[v,...(h[k]||[]).filter(x=>x!==v)].slice(0,30)}store.set('ot_hist',JSON.stringify(h));fillLists()}
@@ -347,7 +350,7 @@ $('mCover').onclick=()=>setMode('cover');$('mFit').onclick=()=>setMode('fit');
 $('nueva').onclick=()=>$('dlg').classList.add('on');
 $('dNo').onclick=()=>$('dlg').classList.remove('on');
 $('dSi').onclick=()=>{store.del('ot_draft');for(const k of F){const el=$(k);el.value=el.tagName==='SELECT'?el.options[0].value:''}
-  $('fini').value=$('ffin').value=today();reps=[];origen=null;otId=newId();renderReps();blUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];lastPdf=null;$('share').hidden=$('again').hidden=true;
+  $('fini').value=$('ffin').value=today();reps=[];origen=null;avi=null;otId=newId();renderReps();blUpd();avUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];lastPdf=null;$('share').hidden=$('again').hidden=true;
   $('dlg').classList.remove('on');render();msg('OT nueva lista para llenar.');scrollTo(0,0)};
 
 // PDF
@@ -459,12 +462,12 @@ $('gen').onclick=async()=>{
     remember();lastPdf={blob,name};bajar();
     $('share').hidden=!canShare(blob,name);$('again').hidden=false;
     const base='PDF listo: '+name+' ('+mb+' MB)'+(bad?' · '+bad+' foto(s) no se pudieron leer ('+(window._fotoErr||'?')+')':'');
-    if(BK==='demo'||!SHEET_URL){const rec=record(v,photos.length,name);const db=localDB().filter(x=>x.id!==rec.id);db.push(rec);store.set('ot_db',JSON.stringify(db));origen=null;setTimeout(blUpd,100);msg(base+(BK==='demo'?' · Modo demo: guardada en este celular (ver 📊 KPIs).':' · Falta configurar la base de datos en config.js.'),!!bad)}
+    if(BK==='demo'||!SHEET_URL){const rec=record(v,photos.length,name);const db=localDB().filter(x=>x.id!==rec.id);db.push(rec);store.set('ot_db',JSON.stringify(db));origen=null;avCerrar(rec,v);setTimeout(blUpd,100);msg(base+(BK==='demo'?' · Modo demo: guardada en este celular (ver 📊 KPIs).':' · Falta configurar la base de datos en config.js.'),!!bad)}
     else{msg(base+' · Guardando en Excel…');
       const rec=record(v,photos.length,name);let pdf='';
       if(blob.size<25*1048576)pdf=await b64(blob);
       const ok=await send({...rec,pdf});
-      origen=null;setTimeout(blUpd,100);
+      origen=null;if(ok)avCerrar(rec,v);setTimeout(blUpd,100);
       if(!ok)queue(rec);else store.set('ot_queue',JSON.stringify(pend().filter(x=>x.id!==rec.id)));
       msg(base+(ok?' · ✓ Guardado en Excel':' · Sin conexión: se guardará en Excel cuando haya señal ('+pend().length+' pendiente'+(pend().length>1?'s':'')+')'),!ok||!!bad);
     }
@@ -476,7 +479,7 @@ function record(v,nf,name){
   const hh=$('hh').value?+$('hh').value:c.hhSug;
   return{accion:'ot',empresa:CFG.empresa||'',id:otId,registro:new Date().toISOString(),ot:v.ot,trabajo:v.trabajo,estado:v.estado,equipo:v.equipo,bien:v.bien,tipo:v.tipo,frente:v.frente,horometro:v.horo,unidad:v.unidad,
     fecha_inicio:v.fini,hora_inicio:v.hini,fecha_termino:v.ffin,hora_final:v.hfin,duracion_h:c.dur,falla:v.falla,causa:v.causa,descripcion:v.desc,trabajadores:v.trab.split('\n').filter(x=>x.trim()).join(', '),n_trabajadores:nt,
-    supervisor:v.sup,materiales:v.mat,costo_materiales:matCosto(),origen_backlog:origen?origen.id:'',observaciones:v.obs,estado_equipo:v.eqest,cod_mecanico:v.cod,turno:v.turno,evento:v.prog,sistema:v.sist,componente:v.comp,modo_falla:v.modo,causa_raiz:v.ccat,
+    supervisor:v.sup,materiales:v.mat,costo_materiales:matCosto(),origen_backlog:origen?origen.id:'',aviso_preuso:avi?avi.id:'',observaciones:v.obs,estado_equipo:v.eqest,cod_mecanico:v.cod,turno:v.turno,evento:v.prog,sistema:v.sist,componente:v.comp,modo_falla:v.modo,causa_raiz:v.ccat,
     inicio_parada:$('pini').value.replace('T',' '),fin_parada:$('pfin').value.replace('T',' '),horas_parada:c.par,horas_hombre:hh,backlog:v.blog,backlog_desc:v.blog==='SI'?v.blogd:'',backlog_hh:v.blog==='SI'?(+$('blhh').value||''):'',pm_id:$('pm').value,prioridad:v.prio,n_fotos:nf,archivo:name,
     repuestos:reps.filter(r=>U(r.des)).map(r=>{const m=catFind(r.des,r.par),pu=m?+m[3]||0:0;return{descripcion:U(r.des),unidad:U(r.und),cantidad:+r.can||0,n_parte:U(r.par),precio:pu,costo:Math.round(pu*(+r.can||0)*100)/100}})};
 }
@@ -557,6 +560,37 @@ $('bll').addEventListener('click',e=>{const d=e.target.closest('[data-bl]');if(!
   if(!$('trabajo').value)$('trabajo').value=U(r.backlog_desc).slice(0,80);$('prio').value=U(r.prioridad)||'MEDIA';$('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('prog').value='PROGRAMADO';
   saveDraft();$('bdlg').classList.remove('on');blUpd();msg('OT creada desde el backlog. Completa los datos del trabajo realizado.')});
 $('bloX').onclick=()=>{origen=null;saveDraft();blUpd()};
+// ===== Avisos de falla del pre-uso =====
+const PU=CFG.preuso||{},PU_DEMO=BK==='demo'||!PU.url;
+function puDb(){try{return JSON.parse(store.get('pu_demo_db')||'null')}catch(e){return null}}
+async function puApi(a,d){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const r=await fetch(PU.url,{method:'POST',body:JSON.stringify(Object.assign({accion:a,clave:PU.clave||''},d)),signal:c.signal});clearTimeout(t);return await r.json()}catch(e){return{ok:false}}}
+const AV_OPEN=e=>!['ATENDIDO','ANULADO'].includes(U(e));
+async function avRows(){if(PU_DEMO){const d=puDb();return d&&d.AVISOS?d.AVISOS.filter(a=>AV_OPEN(a.estado)):[]}
+  if(!PU.url)return[];const j=await puApi('avisosOT');if(j.ok){store.set('pu_av_cache',JSON.stringify(j.rows));return j.rows}try{return JSON.parse(store.get('pu_av_cache')||'[]')}catch(e){return[]}}
+async function avFoto(a){if(!a.foto)return'';if(PU_DEMO){try{const db=await new Promise((res,rej)=>{const r=indexedDB.open('preuso_demo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+    return await new Promise(res=>{const q=db.transaction('f').objectStore('f').get(a.foto);q.onsuccess=()=>res(q.result||'');q.onerror=()=>res('')})}catch(e){return''}}
+  const j=await puApi('avisoFoto',{aid:a.id});return j.ok?j.foto:''}
+let AV=[];
+async function avUpd(){AV=await avRows();const usados=new Set(localDB().concat(pend()).map(r=>r.aviso_preuso).filter(Boolean));AV=AV.filter(a=>!usados.has(a.id)||(avi&&a.id===avi.id));
+  const inop=AV.filter(a=>a.crit==='INOPERATIVO').length;$('avb').hidden=!AV.length||!!avi;$('avbT').textContent='🔧 '+AV.length+' aviso'+(AV.length>1?'s':'')+' de falla del pre-uso'+(inop?' ('+inop+' inoperativo'+(inop>1?'s':'')+')':'');
+  $('avo').hidden=!avi;if(avi)$('avoT').textContent='OT para el aviso de '+avi.codigo+': '+avi.desc}
+$('avbB').onclick=()=>{const o={INOPERATIVO:0};$('all').innerHTML=AV.slice().sort((a,b)=>(o[a.crit]??1)-(o[b.crit]??1)).map(a=>'<div class="bli" data-av="'+esc(a.id)+'"><b>'+esc(a.codigo+' · '+a.equipo)+'</b>'+esc(a.desc)+'<br><small>'+esc(a.crit)+' · '+esc(a.estado)+' · '+esc(String(a.fecha).split('-').reverse().join('/'))+' '+esc(a.hora||'')+' · '+esc(a.por)+(a.foto?' · 📷':'')+'</small></div>').join('')||'<p class="hint">Sin avisos abiertos.</p>';$('adlg').classList.add('on')};
+$('adNo').onclick=()=>$('adlg').classList.remove('on');
+$('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]');if(!d)return;const a=AV.find(x=>x.id===d.dataset.av);if(!a)return;
+  avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
+  $('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('falla').value=U(a.desc);
+  if(!$('trabajo').value)$('trabajo').value=('ATENCIÓN DE FALLA: '+U(a.desc)).slice(0,80);if($('prog'))$('prog').value='NO PROGRAMADO';
+  if(!$('obs').value)$('obs').value='AVISO DE FALLA DEL PRE-USO '+a.id+' ('+a.crit+'), REPORTADO POR '+U(a.por)+'.';
+  $('adlg').classList.remove('on');saveDraft();avUpd();if(typeof pmUpd==='function')pmUpd();
+  const f=await avFoto(a);if(f){try{const b=await (await fetch(f)).blob();await addFiles([new File([b],'falla_'+a.codigo+'.jpg',{type:'image/jpeg'})])}catch(e){}}
+  msg('OT creada desde el aviso de falla'+(f?' (con la foto del operador)':'')+'. Completa el trabajo realizado.')});
+$('avoX').onclick=()=>{avi=null;saveDraft();avUpd()};
+function avCerrar(rec,v){if(!avi)return;const a=avi,nOt=String($('ot').value||rec.id||''),est=U(v.eqest)==='OPERATIVO'?'ATENDIDO':'EN ATENCIÓN',nota=U(v.trabajo).slice(0,80);
+  if(PU_DEMO){const d=puDb();if(d&&d.AVISOS){const r=d.AVISOS.find(x=>x.id===a.id);if(r){r.estado=est;r.n_ot=nOt;r.nota=nota;if(est==='ATENDIDO'){const t=new Date();r.f_atencion=today()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}store.set('pu_demo_db',JSON.stringify(d))}}}
+  else puApi('otAviso',{aid:a.id,n_ot:nOt,estado:est,nota});
+  avi=null;saveDraft();setTimeout(avUpd,200)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)avUpd()});
+avUpd();
 function tab(k){const kp=k==='kpi';document.body.classList.toggle('kpi',kp);$('tOt').setAttribute('aria-selected',!kp);$('tKpi').setAttribute('aria-selected',kp);
   if(kp){$('kf').src='dashboard.html?embed=1&t='+Date.now();$('tKpi').scrollIntoView({block:'start'})}history.replaceState(null,'',kp?'#kpis':'#')}
 $('tOt').onclick=()=>tab('ot');$('tKpi').onclick=()=>tab('kpi');if(location.hash==='#kpis')setTimeout(()=>tab('kpi'),0);
