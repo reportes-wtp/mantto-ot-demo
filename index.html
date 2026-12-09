@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.7</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.8</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -359,9 +359,10 @@ $('mCover').onclick=()=>setMode('cover');$('mFit').onclick=()=>setMode('fit');
 // nueva OT
 $('nueva').onclick=()=>$('dlg').classList.add('on');
 $('dNo').onclick=()=>$('dlg').classList.remove('on');
-$('dSi').onclick=()=>{if(avi)avEstado(avi.id,...(avi.prev||['PENDIENTE','','']));store.del('ot_draft');for(const k of F){const el=$(k);el.value=el.tagName==='SELECT'?el.options[0].value:''}
-  $('fini').value=$('ffin').value=today();reps=[];origen=null;avi=null;pfinMan=false;otId=newId();renderReps();blUpd();avUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];lastPdf=null;$('share').hidden=$('again').hidden=true;
-  $('dlg').classList.remove('on');render();msg('OT nueva lista para llenar.');scrollTo(0,0)};
+function limpiar(keepPdf){store.del('ot_draft');for(const k of F){const el=$(k);el.value=el.tagName==='SELECT'?el.options[0].value:''}
+  $('fini').value=$('ffin').value=today();reps=[];origen=null;avi=null;pfinMan=false;otId=newId();renderReps();blUpd();avUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];
+  if(!keepPdf){lastPdf=null;$('share').hidden=$('again').hidden=true}render();if(typeof trabRender==='function'){trabRender(true);supRender()}if(typeof otPreview==='function')otPreview();scrollTo(0,0)}
+$('dSi').onclick=()=>{if(avi)avEstado(avi.id,...(avi.prev||['PENDIENTE','','']));limpiar(false);$('dlg').classList.remove('on');msg('OT nueva lista para llenar.')};
 
 // PDF
 const fdate=v=>{if(!v)return'';const[a,m,d]=v.split('-');return d+'/'+m+'/'+a};
@@ -481,6 +482,7 @@ $('gen').onclick=async()=>{
       if(!ok)queue(rec);else store.set('ot_queue',JSON.stringify(pend().filter(x=>x.id!==rec.id)));
       msg(base+(ok?' · ✓ Guardado en Excel':' · Sin conexión: se guardará en Excel cuando haya señal ('+pend().length+' pendiente'+(pend().length>1?'s':'')+')'),!ok||!!bad);
     }
+    const m0=$('msg').textContent,e0=$('msg').classList.contains('err');limpiar(true);msg(m0+' · Formulario listo para la siguiente OT.',e0);
   }catch(e){msg('No se pudo generar el PDF: '+(e&&e.message||e),true)}
   finally{busy=false;$('prog').style.display='none';bar.style.width='0';upd()}
 };
