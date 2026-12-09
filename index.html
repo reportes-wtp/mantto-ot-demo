@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.6</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.7</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -359,7 +359,7 @@ $('mCover').onclick=()=>setMode('cover');$('mFit').onclick=()=>setMode('fit');
 // nueva OT
 $('nueva').onclick=()=>$('dlg').classList.add('on');
 $('dNo').onclick=()=>$('dlg').classList.remove('on');
-$('dSi').onclick=()=>{store.del('ot_draft');for(const k of F){const el=$(k);el.value=el.tagName==='SELECT'?el.options[0].value:''}
+$('dSi').onclick=()=>{if(avi)avEstado(avi.id,...(avi.prev||['PENDIENTE','','']));store.del('ot_draft');for(const k of F){const el=$(k);el.value=el.tagName==='SELECT'?el.options[0].value:''}
   $('fini').value=$('ffin').value=today();reps=[];origen=null;avi=null;pfinMan=false;otId=newId();renderReps();blUpd();avUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];lastPdf=null;$('share').hidden=$('again').hidden=true;
   $('dlg').classList.remove('on');render();msg('OT nueva lista para llenar.');scrollTo(0,0)};
 
@@ -625,7 +625,7 @@ function avLock(){const on=!!(avi&&avi.horo!==''&&avi.horo!=null);['horo','bien'
 $('avbB').onclick=()=>{const o={INOPERATIVO:0};$('all').innerHTML=AV.slice().sort((a,b)=>(o[a.crit]??1)-(o[b.crit]??1)).map(a=>'<div class="bli" data-av="'+esc(a.id)+'"><b>'+esc(a.codigo+' · '+a.equipo)+'</b>'+esc(a.desc)+'<br><small>'+esc(a.crit)+' · '+esc(a.estado)+' · '+esc(String(a.fecha).split('-').reverse().join('/'))+' '+esc(a.hora||'')+' · '+esc(a.por)+(a.foto?' · 📷':'')+'</small></div>').join('')||'<p class="hint">Sin avisos abiertos.</p>';$('adlg').classList.add('on')};
 $('adNo').onclick=()=>$('adlg').classList.remove('on');
 $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]');if(!d)return;const a=AV.find(x=>x.id===d.dataset.av);if(!a)return;
-  avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit,horo:a.horo!=null?a.horo:'',unidad:a.unidad||''};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
+  avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit,horo:a.horo!=null?a.horo:'',unidad:a.unidad||'',prev:[a.estado||'PENDIENTE',a.n_ot||'',a.nota||'']};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
   $('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('falla').value=U(a.desc);
   const sg=sugerir(a.desc);$('trabajo').value=sg.trab.slice(0,90);if($('prog'))$('prog').value='NO PROGRAMADO';
   if(a.horo!==''&&a.horo!=null)$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad);if(a.frente&&!$('frente').value)$('frente').value=U(a.frente);
@@ -633,14 +633,16 @@ $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]'
   if(sg.modo&&[...$('modo').options].some(o=>o.value===sg.modo))$('modo').value=sg.modo;
   if(a.crit==='INOPERATIVO'&&a.fecha&&a.hora){$('pini').value=String(a.fecha).slice(0,10)+'T'+String(a.hora).slice(0,5);$('eqest').value='OPERATIVO'}pfinMan=false;pfinSync();
   if(!$('obs').value)$('obs').value='AVISO DE FALLA DEL PRE-USO '+a.id+' ('+a.crit+'), REPORTADO POR '+U(a.por)+'.';
-  $('adlg').classList.remove('on');saveDraft();avUpd();if(typeof pmUpd==='function')pmUpd();
+  $('adlg').classList.remove('on');avEstado(a.id,'EN ATENCIÓN',null,'OT EN CURSO: '+$('trabajo').value.slice(0,70));saveDraft();avUpd();if(typeof pmUpd==='function')pmUpd();
   const f=await avFoto(a);if(f){try{const b=await (await fetch(f)).blob();await addFiles([new File([b],'falla_'+a.codigo+'.jpg',{type:'image/jpeg'})])}catch(e){}}
   msg('OT creada desde el aviso de falla'+(f?' con la foto del operador':'')+'. Revisa el trabajo, el sistema y el modo de falla sugeridos, y completa lo demás.')});
-$('avoX').onclick=()=>{avi=null;saveDraft();avUpd()};
-function avCerrar(rec,v){if(!avi)return;const a=avi,nOt=String($('ot').value||rec.id||''),est=U(v.eqest)==='OPERATIVO'?'ATENDIDO':'EN ATENCIÓN',nota=U(v.trabajo).slice(0,80);
-  if(PU_DEMO){const d=puDb();if(d&&d.AVISOS){const r=d.AVISOS.find(x=>x.id===a.id);if(r){r.estado=est;r.n_ot=nOt;r.nota=nota;if(est==='ATENDIDO'){const t=new Date();r.f_atencion=today()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}store.set('pu_demo_db',JSON.stringify(d))}}}
-  else puApi('otAviso',{aid:a.id,n_ot:nOt,estado:est,nota});
-  avi=null;saveDraft();setTimeout(avUpd,200)}
+$('avoX').onclick=()=>{if(avi)avEstado(avi.id,...(avi.prev||['PENDIENTE','','']));avi=null;saveDraft();avUpd()};
+// Al tomar el aviso en la OT pasa a EN ATENCIÓN; si se quita sin generar la OT, vuelve a PENDIENTE
+function avEstado(id,est,nOt,nota){const now=new Date(),fh=today()+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  if(PU_DEMO){const d=puDb();if(d&&d.AVISOS){const r=d.AVISOS.find(x=>x.id===id);if(r){r.estado=est;if(nOt!=null)r.n_ot=nOt;if(nota!=null)r.nota=nota;r.f_atencion=est==='ATENDIDO'?fh:'';store.set('pu_demo_db',JSON.stringify(d))}}}
+  else puApi('otAviso',{aid:id,estado:est,n_ot:nOt||'',nota:nota||''})}
+function avCerrar(rec,v){if(!avi)return;const a=avi,nOt=String($('ot').value||rec.id||''),est=U(v.eqest)==='OPERATIVO'?'ATENDIDO':'EN ATENCIÓN';
+  avEstado(a.id,est,nOt,U(v.trabajo).slice(0,80));avi=null;saveDraft();setTimeout(avUpd,200)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)avUpd()});
 avUpd();
 function tab(k){const kp=k==='kpi';document.body.classList.toggle('kpi',kp);$('tOt').setAttribute('aria-selected',!kp);$('tKpi').setAttribute('aria-selected',kp);
