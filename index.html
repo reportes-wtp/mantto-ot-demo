@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.10</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.7</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -473,12 +473,12 @@ $('gen').onclick=async()=>{
     remember();lastPdf={blob,name};bajar();
     $('share').hidden=!canShare(blob,name);$('again').hidden=false;
     const base='PDF listo: '+name+' ('+mb+' MB)'+(bad?' · '+bad+' foto(s) no se pudieron leer ('+(window._fotoErr||'?')+')':'');
-    if(BK==='demo'||!SHEET_URL){const rec=record(v,photos.length,name);const db=localDB().filter(x=>x.id!==rec.id);db.push(rec);store.set('ot_db',JSON.stringify(db));origen=null;avCerrar(rec,v);setTimeout(blUpd,100);msg(base+(BK==='demo'?' · Modo demo: guardada en este celular (ver 📊 KPIs).':' · Falta configurar la base de datos en config.js.'),!!bad)}
+    if(BK==='demo'||!SHEET_URL){const rec=record(v,photos.length,name);const db=localDB().filter(x=>x.id!==rec.id);db.push(rec);store.set('ot_db',JSON.stringify(db));blPU(rec,v);origen=null;avCerrar(rec,v);setTimeout(blUpd,100);msg(base+(BK==='demo'?' · Modo demo: guardada en este celular (ver 📊 KPIs).':' · Falta configurar la base de datos en config.js.'),!!bad)}
     else{msg(base+' · Guardando en Excel…');
       const rec=record(v,photos.length,name);let pdf='';
       if(blob.size<25*1048576)pdf=await b64(blob);
       const ok=await send({...rec,pdf});
-      origen=null;if(ok)avCerrar(rec,v);setTimeout(blUpd,100);
+      if(ok)blPU(rec,v);origen=null;if(ok)avCerrar(rec,v);setTimeout(blUpd,100);
       if(!ok)queue(rec);else store.set('ot_queue',JSON.stringify(pend().filter(x=>x.id!==rec.id)));
       msg(base+(ok?' · ✓ Guardado en Excel':' · Sin conexión: se guardará en Excel cuando haya señal ('+pend().length+' pendiente'+(pend().length>1?'s':'')+')'),!ok||!!bad);
     }
@@ -551,7 +551,8 @@ async function blRows(){let rows=localDB();
   if(BK!=='demo'&&SHEET_URL){try{if(navigator.onLine){const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();if(j&&j.ok){store.set('ot_dash_cache',JSON.stringify(j.rows||[]));store.set('ot_dash_mats',JSON.stringify(j.mats||[]));store.set('ot_prog',JSON.stringify(j.prog||[]))}}}catch(e){}
     try{rows=JSON.parse(store.get('ot_dash_cache')||'[]').map(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};return{id:g('ID'),bien:g('CODIGO EQUIPO')||g('N° BIEN'),equipo:g('EQUIPO'),backlog:g('GENERA BACKLOG'),backlog_desc:g('DESCRIPCION BACKLOG'),prioridad:g('PRIORIDAD'),fecha_inicio:g('FECHA INICIO'),trabajo:g('TRABAJO REALIZADO'),frente:g('FRENTE'),origen_backlog:g('ORIGEN BACKLOG')}}).concat(pend())}catch(e){}}
   const usados=new Set(rows.map(r=>r.origen_backlog).filter(Boolean));
-  return rows.filter(r=>U(r.backlog)==='SI'&&!usados.has(r.id)&&r.id!==otId)}
+  let pu=[];try{pu=(await avAll()).filter(a=>U(a.estado)==='BACKLOG').map(a=>({id:'PU:'+a.id,bien:a.codigo,equipo:a.equipo,backlog:'SI',backlog_desc:a.trabajo||a.desc,prioridad:a.prioridad,fecha_inicio:a.fecha,frente:a.frente||'',fuente:'PRE-USO',hh:a.hh_est,rep:a.repuestos,por:a.por,obs:a.desc}))}catch(e){}
+  return rows.filter(r=>U(r.backlog)==='SI'&&!usados.has(r.id)&&r.id!==otId).concat(pu.filter(r=>!usados.has(r.id)))}
 let BL=[];
 function progRows(){if(BK==='demo'||!SHEET_URL)return(window.CFG_PROG_DEMO?window.CFG_PROG_DEMO():[]);
   try{return JSON.parse(store.get('ot_prog')||'[]').map(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const fe=String(g('FECHA')).slice(0,10);return{id:g('ID')||('PM-'+U(g('CODIGO'))+'-'+fe),bien:U(g('CODIGO')||g('N° BIEN')),pm:U(g('PM')),fecha:fe}})}catch(e){return[]}}
@@ -564,11 +565,11 @@ $('tipo').addEventListener('change',pmUpd);$('bien').addEventListener('change',p
 async function blUpd(){BL=await blRows();if(typeof pmUpd==='function')pmUpd();$('blb').hidden=!BL.length||!!origen;$('blbT').textContent='⚠️ '+BL.length+' backlog pendiente'+(BL.length>1?'s':'')+' por atender';
   $('blo').hidden=!origen;if(origen)$('bloT').textContent='OT para atender el backlog de '+origen.bien+': '+origen.desc}
 const PR={ALTA:0,MEDIA:1,BAJA:2};
-$('blbB').onclick=()=>{$('bll').innerHTML=BL.slice().sort((a,b)=>(PR[U(a.prioridad)]??3)-(PR[U(b.prioridad)]??3)).map(r=>'<div class="bli" data-bl="'+esc(r.id)+'"><b>'+esc(U(r.bien)+' · '+U(r.equipo))+'</b>'+esc(U(r.backlog_desc)||'(SIN DESCRIPCIÓN)')+'<br><small>Prioridad '+esc(U(r.prioridad)||'—')+' · desde '+esc(String(r.fecha_inicio).slice(0,10))+'</small></div>').join('');$('bdlg').classList.add('on')};
+$('blbB').onclick=()=>{$('bll').innerHTML=BL.slice().sort((a,b)=>(PR[U(a.prioridad)]??3)-(PR[U(b.prioridad)]??3)).map(r=>'<div class="bli" data-bl="'+esc(r.id)+'"><b>'+esc(U(r.bien)+' · '+U(r.equipo))+'</b>'+esc(U(r.backlog_desc)||'(SIN DESCRIPCIÓN)')+'<br><small>Prioridad '+esc(U(r.prioridad)||'—')+' · desde '+esc(String(r.fecha_inicio).slice(0,10))+(r.fuente?' · 📋 del pre-uso ('+esc(U(r.por))+')'+(r.hh!==''&&r.hh!=null?' · '+esc(r.hh)+' HH est.':'')+(r.rep?' · repuestos: '+esc(U(r.rep)):''):'')+'</small></div>').join('');$('bdlg').classList.add('on')};
 $('bdNo').onclick=()=>$('bdlg').classList.remove('on');
 $('bll').addEventListener('click',e=>{const d=e.target.closest('[data-bl]');if(!d)return;const r=BL.find(x=>String(x.id)===d.dataset.bl);if(!r)return;
   origen={id:r.id,bien:U(r.bien),desc:U(r.backlog_desc)};$('bien').value=U(r.bien);$('equipo').value=U(r.equipo);$('frente').value=$('frente').value||U(r.frente);
-  if(!$('trabajo').value)$('trabajo').value=U(r.backlog_desc).slice(0,80);$('prio').value=U(r.prioridad)||'MEDIA';$('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('prog').value='PROGRAMADO';
+  if(!$('trabajo').value)$('trabajo').value=U(r.backlog_desc).slice(0,80);if(r.fuente){$('falla').value=$('falla').value||U(r.obs);if(!$('obs').value)$('obs').value='BACKLOG DEL PRE-USO, OBSERVACIÓN REPORTADA POR '+U(r.por)+(r.rep?'. REPUESTOS: '+U(r.rep):'')+'.'}$('prio').value=U(r.prioridad)||'MEDIA';$('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('prog').value='PROGRAMADO';
   saveDraft();$('bdlg').classList.remove('on');blUpd();msg('OT creada desde el backlog. Completa los datos del trabajo realizado.')});
 $('bloX').onclick=()=>{origen=null;saveDraft();blUpd()};
 // ===== Avisos de falla del pre-uso =====
@@ -576,7 +577,8 @@ const PU=CFG.preuso||{},PU_DEMO=BK==='demo'||!PU.url;
 function puDb(){try{return JSON.parse(store.get('pu_demo_db')||'null')}catch(e){return null}}
 async function puApi(a,d){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const r=await fetch(PU.url,{method:'POST',body:JSON.stringify(Object.assign({accion:a,clave:PU.clave||''},d)),signal:c.signal});clearTimeout(t);return await r.json()}catch(e){return{ok:false}}}
 const AV_OPEN=e=>!['ATENDIDO','ANULADO'].includes(U(e));
-async function avRows(){if(PU_DEMO){const d=puDb();if(!d||!d.AVISOS)return[];
+async function avRows(){return (await avAll()).filter(a=>U(a.estado)!=='BACKLOG')}
+async function avAll(){if(PU_DEMO){const d=puDb();if(!d||!d.AVISOS)return[];
     const ult=c=>{let b=null;(d.PREUSOS||[]).forEach(p=>{if(p.codigo!==c)return;const v=p.hf!==''&&p.hf!=null?+p.hf:+p.hi;if(isFinite(v)&&(!b||p.fecha+p.hora>b.k))b={k:p.fecha+p.hora,v}});return b?b.v:''};
     return d.AVISOS.filter(a=>AV_OPEN(a.estado)).map(a=>{const e=(d.EQUIPOS||[]).find(x=>x.codigo===a.codigo)||{};return Object.assign({},a,{horo:a.horo!==''&&a.horo!=null?a.horo:ult(a.codigo),unidad:a.unidad||e.unidad||'',frente:e.frente||''})})}
   if(!PU.url)return[];const j=await puApi('avisosOT');if(j.ok){store.set('pu_av_cache',JSON.stringify(j.rows));return j.rows}try{return JSON.parse(store.get('pu_av_cache')||'[]')}catch(e){return[]}}
@@ -643,11 +645,12 @@ $('avoX').onclick=()=>{if(avi)avEstado(avi.id,...(avi.prev||['PENDIENTE','',''])
 function avEstado(id,est,nOt,nota){const now=new Date(),fh=today()+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
   if(PU_DEMO){const d=puDb();if(d&&d.AVISOS){const r=d.AVISOS.find(x=>x.id===id);if(r){r.estado=est;if(nOt!=null)r.n_ot=nOt;if(nota!=null)r.nota=nota;r.f_atencion=est==='ATENDIDO'?fh:'';store.set('pu_demo_db',JSON.stringify(d))}}}
   else puApi('otAviso',{aid:id,estado:est,n_ot:nOt||'',nota:nota||''})}
+function blPU(rec,v){if(!origen||!String(origen.id).startsWith('PU:'))return;avEstado(String(origen.id).slice(3),'ATENDIDO',String($('ot').value||rec.id||''),U(v.trabajo).slice(0,80))}
 function avCerrar(rec,v){if(!avi)return;const a=avi,nOt=String($('ot').value||rec.id||''),est=U(v.eqest)==='OPERATIVO'?'ATENDIDO':'EN ATENCIÓN';
   avEstado(a.id,est,nOt,U(v.trabajo).slice(0,80));avi=null;saveDraft();setTimeout(avUpd,200)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)avUpd()});
-setInterval(()=>{if(!document.hidden)avUpd()},PU_DEMO?10000:60000);
-window.addEventListener('storage',e=>{if(e.key==='pu_demo_db')avUpd()});
+setInterval(()=>{if(!document.hidden){avUpd();blUpd()}},PU_DEMO?10000:60000);
+window.addEventListener('storage',e=>{if(e.key==='pu_demo_db'){avUpd();blUpd()}});
 avUpd();
 function tab(k){const kp=k==='kpi';document.body.classList.toggle('kpi',kp);$('tOt').setAttribute('aria-selected',!kp);$('tKpi').setAttribute('aria-selected',kp);
   if(kp){$('kf').src='dashboard.html?embed=1&t='+Date.now();$('tKpi').scrollIntoView({block:'start'})}history.replaceState(null,'',kp?'#kpis':'#')}
