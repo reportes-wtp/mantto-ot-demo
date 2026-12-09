@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.5</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.6</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -168,7 +168,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
       <div><label for="modo">Modo de falla</label><select id="modo"></select></div>
       <div><label for="ccat">Causa raíz</label><select id="ccat"></select></div>
       <div><label for="pini">Inicio de parada del equipo</label><input type="datetime-local" id="pini"></div>
-      <div><label for="pfin">Equipo liberado</label><input type="datetime-local" id="pfin"></div>
+      <div><label for="pfin">Equipo liberado</label><input type="datetime-local" id="pfin"><p class="hint" id="pfinH"></p></div>
       <div><label for="hh">Horas hombre <small>(calculado)</small></label><input type="text" id="hh" readonly tabindex="-1" placeholder="Duración × trabajadores"></div>
       <div class="full"><p class="hint" id="calc" style="margin:0"></p></div>
       <div><label for="blog">¿Genera backlog?</label><select id="blog"><option>NO</option><option>SI</option></select></div>
@@ -285,6 +285,13 @@ function calc(){
   const nt=$('trab').value.split('\n').filter(x=>x.trim()).length||1;
   return{dur,par,nt,hhSug:dur!=null?Math.round(dur*nt*100)/100:null};
 }
+// Equipo liberado = fecha y hora final del trabajo (si hubo parada y el equipo quedó operativo)
+let pfinMan=false;
+function pfinSync(){if(pfinMan)return;const ff=$('ffin').value||$('fini').value,hf=$('hfin').value,op=!/INOPERATIVO/.test(U($('eqest').value));
+  const v=$('pini').value&&op&&ff&&hf?ff+'T'+hf:'';if($('pfin').value!==v){$('pfin').value=v;saveDraft()}
+  $('pfinH').textContent=!$('pini').value?'':!op?'El equipo sigue inoperativo: sin hora de liberación.':v?'Igual al fin del trabajo. Cámbialo solo si se liberó después (ej. prueba).':''}
+$('pfin').addEventListener('input',()=>{pfinMan=!!$('pfin').value;$('pfinH').textContent=pfinMan?'Editado a mano.':''});
+['ffin','hfin','fini','pini','eqest'].forEach(k=>$(k).addEventListener('change',()=>{pfinSync();ctrlUpd()}));
 function codTrab(){const T=CFG.tecnicos||[];return $('trab').value.split('\n').map(x=>U(x).split(' – ')[0].trim()).filter(Boolean).map(n=>{const t=T.find(r=>U(r[0])===n);return t?(t[2]||t[0]):n}).join(', ')}
 function ctrlUpd(){
   $('blogBox').hidden=$('blog').value!=='SI';
@@ -353,7 +360,7 @@ $('mCover').onclick=()=>setMode('cover');$('mFit').onclick=()=>setMode('fit');
 $('nueva').onclick=()=>$('dlg').classList.add('on');
 $('dNo').onclick=()=>$('dlg').classList.remove('on');
 $('dSi').onclick=()=>{store.del('ot_draft');for(const k of F){const el=$(k);el.value=el.tagName==='SELECT'?el.options[0].value:''}
-  $('fini').value=$('ffin').value=today();reps=[];origen=null;avi=null;otId=newId();renderReps();blUpd();avUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];lastPdf=null;$('share').hidden=$('again').hidden=true;
+  $('fini').value=$('ffin').value=today();reps=[];origen=null;avi=null;pfinMan=false;otId=newId();renderReps();blUpd();avUpd();pmUpd();ctrlUpd();saveDraft();sigs.sg1.clear();sigs.sg2.clear();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];lastPdf=null;$('share').hidden=$('again').hidden=true;
   $('dlg').classList.remove('on');render();msg('OT nueva lista para llenar.');scrollTo(0,0)};
 
 // PDF
@@ -530,7 +537,7 @@ function trabRender(reset){if(reset||!TR){const O0=TOPT();TR=[];$('trab').value.
     box.appendChild(row)})}
 $('trabAdd').onclick=()=>{TR.push('');trabRender()};
 $('nueva').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
-setTimeout(()=>{trabRender(true);supRender();ctrlUpd()},300);if($('dSi'))$('dSi').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
+setTimeout(()=>{trabRender(true);supRender();pfinSync();ctrlUpd()},300);if($('dSi'))$('dSi').addEventListener('click',()=>setTimeout(()=>{trabRender(true);supRender()},150));
 async function syncMaster(){if(BK==='demo'||!SHEET_URL||!navigator.onLine)return;const hoy=today();if(store.get('ot_master_dia')===hoy)return;
   try{const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'master'})});const j=await r.json();
     if(j&&j.ok&&Array.isArray(j.rows)&&j.rows.length){const K=[['EQUIPO'],['CODIGO','N° BIEN','N° DE BIEN','BIEN','CÓDIGO'],['PLACA'],['SERIE','N° SERIE'],['MARCA'],['MODELO']];
@@ -624,7 +631,7 @@ $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]'
   if(a.horo!==''&&a.horo!=null)$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad);if(a.frente&&!$('frente').value)$('frente').value=U(a.frente);
   if(sg.sist&&[...$('sist').options].some(o=>o.value===sg.sist)){$('sist').value=sg.sist;compList();$('comp').value=sg.comp}
   if(sg.modo&&[...$('modo').options].some(o=>o.value===sg.modo))$('modo').value=sg.modo;
-  if(a.crit==='INOPERATIVO'&&a.fecha&&a.hora){$('pini').value=String(a.fecha).slice(0,10)+'T'+String(a.hora).slice(0,5);$('eqest').value='INOPERATIVO'}
+  if(a.crit==='INOPERATIVO'&&a.fecha&&a.hora){$('pini').value=String(a.fecha).slice(0,10)+'T'+String(a.hora).slice(0,5);$('eqest').value='OPERATIVO'}pfinMan=false;pfinSync();
   if(!$('obs').value)$('obs').value='AVISO DE FALLA DEL PRE-USO '+a.id+' ('+a.crit+'), REPORTADO POR '+U(a.por)+'.';
   $('adlg').classList.remove('on');saveDraft();avUpd();if(typeof pmUpd==='function')pmUpd();
   const f=await avFoto(a);if(f){try{const b=await (await fetch(f)).blob();await addFiles([new File([b],'falla_'+a.codigo+'.jpg',{type:'image/jpeg'})])}catch(e){}}
