@@ -103,7 +103,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.9</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.10</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -597,14 +597,14 @@ const SIS=[[/AIRE ACONDICIONADO|\bA\/C\b/,'AIRE ACONDICIONADO',[[/COMPRESOR/,'CO
   [/CHASIS|CABINA|PLUMA|BRAZO|CUCHAR|LAMPON|HOJA|TOLVA|ESTRUCTURA|VIDRIO|PUERTA|ASIENTO|ESCALERA|PASAMANO|BOCINA|PIN\b|PINES|DIENTE|CUCHILLA|ESTABILIZADOR|MUELLE|AMORTIGUADOR|BARRA|PERNO|SUSPENSION/,'ESTRUCTURA / CHASIS',[[/CABINA|VIDRIO|PUERTA|ASIENTO/,'CABINA'],[/PLUMA|BRAZO/,'PLUMA / BRAZO'],[/CUCHAR|LAMPON|HOJA|DIENTE|CUCHILLA|U[ÑN]A/,'LAMPON / CUCHARON'],[/./,'CHASIS']]]];
 const MOD=[[/FUGA|GOTEO|PERDIDA DE (ACEITE|AIRE|AGUA|REFRIGERANTE|COMBUSTIBLE)|\\bDERRAME/,'FUGA'],[/RECALIENT|TEMPERATURA ALTA|SOBRECALENT/,'RECALENTAMIENTO'],[/ROT[OA]S?\b|ROTURA|QUEBR|FISUR|RAJAD|PARTID|CORTE|REVENT|FRACTUR|DANAD/,'ROTURA / FRACTURA'],
   [/DESGAST|GASTAD|LISO|SIN COCADA/,'DESGASTE'],[/FLOJ|AFLOJ|DESAJUST|SUELT|DESPREND|HOLGURA/,'DESAJUSTE / AFLOJAMIENTO'],[/RUIDO|VIBRA|GOLPETEO/,'RUIDO / VIBRACION'],[/CORROS|OXID/,'CORROSION'],
-  [/OBSTRU|TAPAD|SUCIO|CONTAMIN|SATURAD/,'OBSTRUCCION / CONTAMINACION'],[/CORTO|ELECTRIC/,'FALLA ELECTRICA'],[/NO (ENCIENDE|FUNCIONA|ARRANCA|PRENDE)|QUEMAD|INOPERATIV|VENCID|SIN CARGA|FALTA|INCOMPLET/,'NO ENCIENDE / NO FUNCIONA']];
+  [/OBSTRU|TAPAD|SUCIO|CONTAMIN|SATURAD/,'OBSTRUCCION / CONTAMINACION'],[/CORTO|ELECTRIC/,'FALLA ELECTRICA'],[/FALTA|INCOMPLET|NO (CUENTA|CUENTAN) CON|NO TIENE|^SIN |NO HAY|CARECE/,'FALTANTE / INCOMPLETO'],[/NO (ENCIENDE|FUNCIONA|ARRANCA|PRENDE)|QUEMAD|INOPERATIV|VENCID|SIN CARGA/,'NO ENCIENDE / NO FUNCIONA']];
 function sugerir(desc){const t=NRM(desc),r={sist:'',comp:'',modo:'',trab:''};
   const acc=accion(desc);if(acc)r.trab=acc;
   for(const[re,si,cs]of SIS)if(re.test(t)){r.sist=si;const c=cs.find(([x])=>x.test(t));if(c)r.comp=c[1];break}
-  const m=MOD.find(([re])=>re.test(t));if(m)r.modo=m[1];if(acc&&r.modo==='NO ENCIENDE / NO FUNCIONA'&&!/NO (ENCIENDE|FUNCIONA|ARRANCA|PRENDE)|QUEMAD|INOPERATIV|VENCID/.test(t))r.modo='';
+  const m=MOD.find(([re])=>re.test(t));if(m)r.modo=m[1];if(acc&&/NO ENCIENDE|FALTANTE/.test(r.modo)&&!/NO (ENCIENDE|FUNCIONA|ARRANCA|PRENDE)|QUEMAD|INOPERATIV|VENCID/.test(t))r.modo='';
   const d=U(desc).replace(/^(PRE-USO RECHAZADO|AVISO|NOTA)\s*:\s*/,'').replace(/^(SE OBSERVA|SE EVIDENCIA|PRESENTA|TIENE|HAY|EQUIPO CON|EQUIPO PRESENTA)\s+/,''),pc=d.split(':'),item=(pc.length>1?pc[0].trim():d).replace(/\s+(OPERATIVO\s+)?Y CON CARGA VIGENTE|\s*\(.*?\)/g,'').replace(/\s+OPERATIVO$/,'');
-  const limpio=item.replace(/\b(QUEMAD[OA]S?|ROT[OA]S?|DA[ÑN]AD[OA]S?|DESGASTAD[OA]S?|GASTAD[OA]S?|SUELT[OA]S?|FLOJ[OA]S?|DESPRENDID[OA]S?|NO FUNCIONA|NO ENCIENDE|INOPERATIV[OA]|VENCID[OA]S?|INCOMPLET[OA]S?|EN MAL ESTADO|MAL ESTADO)\b/g,'').replace(/^(DESGASTE|ROTURA|FALLA|AVERIA) (DE|EN) (L[AO]S? )?/,'').replace(/\s+/g,' ').trim();
-  if(!r.trab&&/FALTA|INCOMPLET|SIN STOCK/.test(t)&&r.modo==='NO ENCIENDE / NO FUNCIONA'){r.trab='REPOSICIÓN DE '+limpio;return r}
+  const limpio=item.replace(/^(FALTA(N)?( DE)?|NO (CUENTA|CUENTAN) CON|NO TIENE(N)?|SIN|NO HAY|CARECE DE)\s+(EL |LA |LOS |LAS |UN |UNA )?/,'').replace(/\b(QUEMAD[OA]S?|ROT[OA]S?|DA[ÑN]AD[OA]S?|DESGASTAD[OA]S?|GASTAD[OA]S?|SUELT[OA]S?|FLOJ[OA]S?|DESPRENDID[OA]S?|NO FUNCIONA|NO ENCIENDE|INOPERATIV[OA]|VENCID[OA]S?|INCOMPLET[OA]S?|EN MAL ESTADO|MAL ESTADO)\b/g,'').replace(/^(DESGASTE|ROTURA|FALLA|AVERIA) (DE|EN) (L[AO]S? )?/,'').replace(/\s+/g,' ').trim();
+  if(!r.trab&&r.modo==='FALTANTE / INCOMPLETO'){r.trab='REPOSICIÓN DE '+limpio;return r}
   const w={'FUGA':'CORRECCIÓN DE '+d,'DESGASTE':'CAMBIO DE '+limpio,'ROTURA / FRACTURA':'CAMBIO DE '+limpio,'DESAJUSTE / AFLOJAMIENTO':'AJUSTE DE '+limpio,'RECALENTAMIENTO':'REVISIÓN Y CORRECCIÓN DE RECALENTAMIENTO'+(r.comp?' ('+r.comp+')':''),
     'NO ENCIENDE / NO FUNCIONA':(/EXTINTOR/.test(t)?'RECARGA / CAMBIO DE ':/LUZ|LUCES|FARO|FUSIBLE/.test(t)?'CAMBIO DE ':'REPARACIÓN DE ')+limpio,'RUIDO / VIBRACION':'REVISIÓN Y CORRECCIÓN DE '+d,'FALLA ELECTRICA':'REPARACIÓN ELÉCTRICA: '+limpio,'CORROSION':'TRATAMIENTO DE CORROSIÓN EN '+limpio,'OBSTRUCCION / CONTAMINACION':'LIMPIEZA DE '+limpio};
   if(!r.trab)r.trab=(w[r.modo]||('REPARACIÓN DE '+limpio)).replace(/\s+/g,' ').trim();return r}
