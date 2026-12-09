@@ -102,7 +102,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.6.1</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -570,6 +570,30 @@ async function avRows(){if(PU_DEMO){const d=puDb();return d&&d.AVISOS?d.AVISOS.f
 async function avFoto(a){if(!a.foto)return'';if(PU_DEMO){try{const db=await new Promise((res,rej)=>{const r=indexedDB.open('preuso_demo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
     return await new Promise(res=>{const q=db.transaction('f').objectStore('f').get(a.foto);q.onsuccess=()=>res(q.result||'');q.onerror=()=>res('')})}catch(e){return''}}
   const j=await puApi('avisoFoto',{aid:a.id});return j.ok?j.foto:''}
+// Sugerir sistema, componente, modo de falla y trabajo a ejecutar a partir de lo que reportó el operador
+const NRM=t=>U(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const SIS=[[/AIRE ACONDICIONADO|\bA\/C\b/,'AIRE ACONDICIONADO',[[/COMPRESOR/,'COMPRESOR A/C'],[/CONDENSADOR/,'CONDENSADOR']]],
+  [/FRENO/,'FRENOS',[[/AIRE|CAMARA/,'CAMARA DE AIRE'],[/PASTILLA|ZAPATA/,'PASTILLAS / ZAPATAS'],[/DISCO|TAMBOR/,'DISCO / TAMBOR'],[/VALVULA/,'VALVULA DE FRENO']]],
+  [/DIRECCION|TERMINAL/,'DIRECCION',[[/BOMBA/,'BOMBA DE DIRECCION'],[/CAJA/,'CAJA DE DIRECCION'],[/TERMINAL/,'TERMINALES']]],
+  [/NEUMATIC|LLANTA|ORUGA|\bARO\b|FLANCO|COCADA|RODILLO|SPROCKET|ZAPATAS DE ORUGA/,'TREN DE RODAJE / NEUMATICOS',[[/NEUMATIC|LLANTA|FLANCO|COCADA/,'NEUMATICO'],[/ORUGA/,'ORUGA'],[/\bARO\b/,'ARO'],[/RODILLO/,'RODILLOS']]],
+  [/HIDRAULIC|CILINDRO|MANGUERA|GATA/,'SISTEMA HIDRAULICO',[[/CILINDRO|GATA/,'CILINDRO'],[/MANGUERA/,'MANGUERA'],[/BOMBA/,'BOMBA HIDRAULICA'],[/VALVULA|MANDO/,'VALVULA DE CONTROL']]],
+  [/TRANSMISION|CAMBIOS|DIFERENCIAL|CARDAN|EMBRAGUE|CONVERTIDOR|MANDO FINAL/,'TREN DE FUERZA / TRANSMISION',[[/DIFERENCIAL/,'DIFERENCIAL'],[/CARDAN/,'CARDAN'],[/CONVERTIDOR/,'CONVERTIDOR'],[/MANDO FINAL/,'MANDOS FINALES'],[/./,'TRANSMISION']]],
+  [/EXTINTOR|ALARMA|CIRCULINA|BALIZA|CINTURON|ESPEJO|BOTIQUIN|ANTIDERRAME|PERTIGA|CONO|TRIANGULO/,'ACCESORIOS / SEGURIDAD',[[/EXTINTOR/,'EXTINTOR'],[/ALARMA/,'ALARMA DE RETROCESO'],[/CIRCULINA|BALIZA/,'CIRCULINA'],[/CINTURON/,'CINTURON'],[/ESPEJO/,'ESPEJOS']]],
+  [/LUZ|LUCES|FARO|BATERIA|SENSOR|TABLERO|CABLE|FUSIBLE|ELECTRIC|CORTO|BOCINA|LIMPIAPARABRISAS/,'SISTEMA ELECTRICO',[[/LUZ|LUCES|FARO/,'LUCES'],[/BATERIA|BORNE/,'BATERIA'],[/SENSOR/,'SENSOR'],[/TABLERO|INDICADOR/,'TABLERO'],[/FUSIBLE/,'FUSIBLES'],[/CABLE|CORTO/,'CABLEADO']]],
+  [/MOTOR|CARTER|ACEITE|REFRIGERANTE|RADIADOR|TURBO|INYECTOR|FAJA|RECALIENT|TEMPERATURA|HUMO|ALTERNADOR|ARRANCADOR|BOMBA DE AGUA|FILTRO|COMBUSTIBLE/,'MOTOR',[[/RADIADOR|REFRIGERANTE/,'RADIADOR'],[/TURBO/,'TURBO'],[/INYECTOR/,'INYECTORES'],[/FAJA/,'FAJAS'],[/ALTERNADOR/,'ALTERNADOR'],[/ARRANCADOR/,'ARRANCADOR'],[/BOMBA DE AGUA/,'BOMBA DE AGUA'],[/FILTRO/,'FILTROS']]],
+  [/CHASIS|CABINA|PLUMA|BRAZO|CUCHAR|LAMPON|HOJA|TOLVA|ESTRUCTURA|VIDRIO|PUERTA|ASIENTO|ESCALERA|PASAMANO|BOCINA|PIN\b|PINES|DIENTE|ESTABILIZADOR|MUELLE|AMORTIGUADOR|BARRA|PERNO|SUSPENSION/,'ESTRUCTURA / CHASIS',[[/CABINA|VIDRIO|PUERTA|ASIENTO/,'CABINA'],[/PLUMA|BRAZO/,'PLUMA / BRAZO'],[/CUCHAR|LAMPON|HOJA|DIENTE/,'LAMPON / CUCHARON'],[/./,'CHASIS']]]];
+const MOD=[[/FUGA|GOTEO|PERDIDA DE (ACEITE|AIRE|AGUA|REFRIGERANTE|COMBUSTIBLE)|\\bDERRAME/,'FUGA'],[/RECALIENT|TEMPERATURA ALTA|SOBRECALENT/,'RECALENTAMIENTO'],[/ROT[OA]S?\b|ROTURA|QUEBR|FISUR|RAJAD|PARTID|CORTE|REVENT|FRACTUR|DANAD/,'ROTURA / FRACTURA'],
+  [/DESGAST|GASTAD|LISO|SIN COCADA/,'DESGASTE'],[/FLOJ|AFLOJ|DESAJUST|SUELT|DESPREND|HOLGURA/,'DESAJUSTE / AFLOJAMIENTO'],[/RUIDO|VIBRA|GOLPETEO/,'RUIDO / VIBRACION'],[/CORROS|OXID/,'CORROSION'],
+  [/OBSTRU|TAPAD|SUCIO|CONTAMIN|SATURAD/,'OBSTRUCCION / CONTAMINACION'],[/CORTO|ELECTRIC/,'FALLA ELECTRICA'],[/NO (ENCIENDE|FUNCIONA|ARRANCA|PRENDE)|QUEMAD|INOPERATIV|VENCID|SIN CARGA|FALTA|INCOMPLET/,'NO ENCIENDE / NO FUNCIONA']];
+function sugerir(desc){const t=NRM(desc),r={sist:'',comp:'',modo:'',trab:''};
+  for(const[re,si,cs]of SIS)if(re.test(t)){r.sist=si;const c=cs.find(([x])=>x.test(t));if(c)r.comp=c[1];break}
+  const m=MOD.find(([re])=>re.test(t));if(m)r.modo=m[1];
+  const d=U(desc).replace(/^(PRE-USO RECHAZADO|AVISO|NOTA)\s*:\s*/,'').replace(/^(SE OBSERVA|SE EVIDENCIA|PRESENTA|TIENE|HAY|EQUIPO CON|EQUIPO PRESENTA)\s+/,''),pc=d.split(':'),item=(pc.length>1?pc[0].trim():d).replace(/\s+(OPERATIVO\s+)?Y CON CARGA VIGENTE|\s*\(.*?\)/g,'').replace(/\s+OPERATIVO$/,'');
+  const limpio=item.replace(/\b(QUEMAD[OA]S?|ROT[OA]S?|DA[ÑN]AD[OA]S?|DESGASTAD[OA]S?|GASTAD[OA]S?|SUELT[OA]S?|FLOJ[OA]S?|DESPRENDID[OA]S?|NO FUNCIONA|NO ENCIENDE|INOPERATIV[OA]|VENCID[OA]S?|INCOMPLET[OA]S?|EN MAL ESTADO|MAL ESTADO)\b/g,'').replace(/^(DESGASTE|ROTURA|FALLA|AVERIA) (DE|EN) (L[AO]S? )?/,'').replace(/\s+/g,' ').trim();
+  if(/FALTA|INCOMPLET|SIN STOCK/.test(t)&&r.modo==='NO ENCIENDE / NO FUNCIONA'){r.trab='REPOSICIÓN DE '+limpio;return r}
+  const w={'FUGA':'CORRECCIÓN DE '+d,'DESGASTE':'CAMBIO DE '+limpio,'ROTURA / FRACTURA':'CAMBIO DE '+limpio,'DESAJUSTE / AFLOJAMIENTO':'AJUSTE DE '+limpio,'RECALENTAMIENTO':'REVISIÓN Y CORRECCIÓN DE RECALENTAMIENTO'+(r.comp?' ('+r.comp+')':''),
+    'NO ENCIENDE / NO FUNCIONA':(/EXTINTOR/.test(t)?'RECARGA / CAMBIO DE ':/LUZ|LUCES|FARO|FUSIBLE/.test(t)?'CAMBIO DE ':'REPARACIÓN DE ')+limpio,'RUIDO / VIBRACION':'REVISIÓN Y CORRECCIÓN DE '+d,'FALLA ELECTRICA':'REPARACIÓN ELÉCTRICA: '+limpio,'CORROSION':'TRATAMIENTO DE CORROSIÓN EN '+limpio,'OBSTRUCCION / CONTAMINACION':'LIMPIEZA DE '+limpio};
+  r.trab=(w[r.modo]||('REPARACIÓN DE '+limpio)).replace(/\s+/g,' ').trim();return r}
 let AV=[];
 async function avUpd(){AV=await avRows();const usados=new Set(localDB().concat(pend()).map(r=>r.aviso_preuso).filter(Boolean));AV=AV.filter(a=>!usados.has(a.id)||(avi&&a.id===avi.id));
   const inop=AV.filter(a=>a.crit==='INOPERATIVO').length;$('avb').hidden=!AV.length||!!avi;$('avbT').textContent='🔧 '+AV.length+' aviso'+(AV.length>1?'s':'')+' de falla del pre-uso'+(inop?' ('+inop+' inoperativo'+(inop>1?'s':'')+')':'');
@@ -579,11 +603,15 @@ $('adNo').onclick=()=>$('adlg').classList.remove('on');
 $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]');if(!d)return;const a=AV.find(x=>x.id===d.dataset.av);if(!a)return;
   avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
   $('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('falla').value=U(a.desc);
-  if(!$('trabajo').value)$('trabajo').value=('ATENCIÓN DE FALLA: '+U(a.desc)).slice(0,80);if($('prog'))$('prog').value='NO PROGRAMADO';
+  const sg=sugerir(a.desc);$('trabajo').value=sg.trab.slice(0,90);if($('prog'))$('prog').value='NO PROGRAMADO';
+  if(a.horo!==''&&a.horo!=null){$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad)}
+  if(sg.sist&&[...$('sist').options].some(o=>o.value===sg.sist)){$('sist').value=sg.sist;compList();$('comp').value=sg.comp}
+  if(sg.modo&&[...$('modo').options].some(o=>o.value===sg.modo))$('modo').value=sg.modo;
+  if(a.crit==='INOPERATIVO'&&a.fecha&&a.hora){$('pini').value=String(a.fecha).slice(0,10)+'T'+String(a.hora).slice(0,5);$('eqest').value='INOPERATIVO'}
   if(!$('obs').value)$('obs').value='AVISO DE FALLA DEL PRE-USO '+a.id+' ('+a.crit+'), REPORTADO POR '+U(a.por)+'.';
   $('adlg').classList.remove('on');saveDraft();avUpd();if(typeof pmUpd==='function')pmUpd();
   const f=await avFoto(a);if(f){try{const b=await (await fetch(f)).blob();await addFiles([new File([b],'falla_'+a.codigo+'.jpg',{type:'image/jpeg'})])}catch(e){}}
-  msg('OT creada desde el aviso de falla'+(f?' (con la foto del operador)':'')+'. Completa el trabajo realizado.')});
+  msg('OT creada desde el aviso de falla'+(f?' con la foto del operador':'')+'. Revisa el trabajo, el sistema y el modo de falla sugeridos, y completa lo demás.')});
 $('avoX').onclick=()=>{avi=null;saveDraft();avUpd()};
 function avCerrar(rec,v){if(!avi)return;const a=avi,nOt=String($('ot').value||rec.id||''),est=U(v.eqest)==='OPERATIVO'?'ATENDIDO':'EN ATENCIÓN',nota=U(v.trabajo).slice(0,80);
   if(PU_DEMO){const d=puDb();if(d&&d.AVISOS){const r=d.AVISOS.find(x=>x.id===a.id);if(r){r.estado=est;r.n_ot=nOt;r.nota=nota;if(est==='ATENDIDO'){const t=new Date();r.f_atencion=today()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}store.set('pu_demo_db',JSON.stringify(d))}}}
