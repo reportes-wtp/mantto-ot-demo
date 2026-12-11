@@ -31,7 +31,10 @@ window.CFG = {
   programaDemo: { cadaDias: 30 },
 
   // --- Listas ---
-  tipos: ['PREVENTIVO', 'CORRECTIVO', 'PREDICTIVO', 'INSPECCION', 'ENGRASE', 'LAVADO', 'OTRO'],
+  // Criterio para KPIs: PREVENTIVO/PREDICTIVO = parada programada (cambio de llanta por bajo remanente = PREDICTIVO);
+  // CORRECTIVO no programado = falla (relleno por fuga = CORRECTIVO); DAÑO OPERACIONAL = mala operación o accidente.
+  // ENGRASE, RELLENO, INSPECCION y LAVADO salen por defecto como "no paró en horas de operación" (no afectan la DM).
+  tipos: ['PREVENTIVO', 'CORRECTIVO', 'DAÑO OPERACIONAL', 'PREDICTIVO', 'INSPECCION', 'ENGRASE', 'RELLENO DE NIVELES', 'LAVADO', 'OTRO'],
   frentes: ['TALLER', 'FRENTE NORTE', 'FRENTE SUR', 'CANTERA', 'PLANTA'],
   supervisores: ['CARLOS RAMIREZ – SUPERVISOR DE MANTENIMIENTO', 'LUIS TORRES – JEFE DE TALLER', 'ANA QUISPE – PLANNER'],
   tecnicos: [ // [nombre, cargo, código]

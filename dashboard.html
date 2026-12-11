@@ -51,6 +51,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .sub button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 .cmp{margin:0 0 10px;color:var(--mut);font-size:12px}
 .k em.dl{display:block;font-style:normal;margin:2px 0 2px}.k i.d{font-style:normal;font-size:12px;font-weight:700}.k i.up{color:var(--ok)}.k i.dn{color:var(--bad)}.k i.eq{color:var(--mut)}
+.crit p{margin:0 0 8px;font-size:13px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -71,7 +72,14 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="card"><h2>Fallas por sistema (Pareto)</h2><div id="sist"></div></div>
     <div class="card"><h2>Modos de falla más frecuentes</h2><div id="modos"></div></div>
     <div class="card"><h2>Fallas repetitivas (mismo equipo y sistema en &lt; 30 días)</h2><div id="rep"></div></div>
-    <div class="card"><h2>Equipos con menor disponibilidad</h2><div id="peor"></div></div></div></section>
+    <div class="card"><h2>Equipos con menor disponibilidad</h2><div id="peor"></div></div>
+    <div class="card"><h2>Horas de parada por clasificación</h2><div id="clsh"></div></div>
+    <div class="card"><h2>Criterios de los indicadores</h2><div class="crit">
+      <p><b style="color:var(--bad)">Falla</b> · correctivo no programado (incluye relleno por fuga y llanta pinchada). Cuenta para DM, MTBF y MTTR.</p>
+      <p><b style="color:var(--warn)">Daño operacional</b> · mala operación o accidente. Baja la DM, se reporta aparte del MTBF.</p>
+      <p><b style="color:var(--teal)">Parada programada</b> · PM, predictivo, cambio de llanta por bajo remanente, backlog programado. Baja la DM, no es falla.</p>
+      <p><b style="color:var(--ok)">No afecta DM</b> · engrase, relleno de niveles, inspecciones (ingreso, desmovilización, mensual, trimestral) o lavado hechos en refrigerio, cambio de turno o stand-by. Si paran el equipo en horas de operación, pasan a parada programada.</p>
+      <p>DM = (HP − horas de parada) / HP · MTBF = horas operadas / fallas · MTTR = horas de falla / fallas. La parada se cuenta desde el reporte hasta la entrega del equipo.</p></div></div></div></section>
   <section data-sec="pla" hidden><div class="kpis" id="kPla"></div><div class="grid">
     <div class="card"><h2>PM vencidos (programados y no ejecutados)</h2><div id="pmv"></div></div>
     <div class="card"><h2>Backlog pendiente por prioridad</h2><div id="blog"></div></div>
@@ -94,13 +102,16 @@ const U=s=>String(s??'').trim().toUpperCase(),esc=s=>String(s??'').replace(/&/g,
 const HPD=+CFG.horasDia||10;
 // encabezados de la hoja OT -> claves internas
 const MAP={'ID':'id','FECHA REGISTRO':'registro','N° OT':'ot','TRABAJO REALIZADO':'trabajo','ESTADO OT':'estado','EQUIPO':'equipo','N° BIEN':'bien','CODIGO EQUIPO':'bien','TIPO MANTTO':'tipo',
- 'FRENTE':'frente','FECHA INICIO':'fecha_inicio','DURACION (H)':'duracion_h','HORAS PARADA':'horas_parada','HORAS HOMBRE':'horas_hombre','PROGRAMADO / NO PROG.':'evento','SISTEMA':'sistema',
+ 'FRENTE':'frente','FECHA INICIO':'fecha_inicio','DURACION (H)':'duracion_h','HORAS PARADA':'horas_parada','HORAS HOMBRE':'horas_hombre','PROGRAMADO / NO PROG.':'evento','AFECTA OPERACION':'afecta_operacion','PARO EN HORAS DE OPERACION':'afecta_operacion','CLASIFICACION KPI':'clasif_kpi','SISTEMA':'sistema',
  'COMPONENTE':'componente','MODO DE FALLA':'modo_falla','CAUSA RAIZ':'causa_raiz','GENERA BACKLOG':'backlog','ORIGEN BACKLOG':'origen_backlog','HH ESTIMADAS BACKLOG':'backlog_hh','PM PROGRAMADO':'pm_id','COSTO MATERIALES':'costo_materiales','PRIORIDAD':'prioridad','ESTADO EQUIPO':'estado_equipo','DESCRIPCION BACKLOG':'backlog_desc'};
 const norm=o=>{if(o.fecha_inicio!==undefined&&o.tipo!==undefined)return o;const r={};for(const k in o){const m=MAP[U(k)];if(m)r[m]=o[k]}return r};
 const fecha=v=>{if(!v)return null;if(v instanceof Date)return v;const s=String(v);let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return new Date(+m[3],m[2]-1,+m[1]);
   m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);if(/^\d{5}(\.\d+)?$/.test(s))return new Date(Math.round((+s-25569)*864e5));const d=new Date(s);return isNaN(d)?null:d};
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
-const isCorr=r=>/CORRECT/.test(U(r.tipo))||U(r.evento)==='NO PROGRAMADO';
+// Criterios: FALLA (correctivo no programado) → DM, MTBF, MTTR · DAÑO OPERACIONAL → DM, aparte · PARADA PROGRAMADA → DM · NO AFECTA DM → solo HH/costo
+const cls=r=>{if(r._c)return r._c;let c=U(r.clasif_kpi);if(!c){const t=U(r.tipo),a=U(r.afecta_operacion);c=a==='NO'?'NO AFECTA DM':/DAÑO|DANO/.test(t)?'DAÑO OPERACIONAL':/CORRECT/.test(t)&&U(r.evento)==='NO PROGRAMADO'?'FALLA':'PARADA PROGRAMADA'}return r._c=c};
+const isCorr=r=>cls(r)==='FALLA';
+const hDM=r=>cls(r)==='NO AFECTA DM'?0:num(r.horas_parada);
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const MES=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SET','OCT','NOV','DIC'];
 const ymTxt=k=>{const[a,m]=k.split('-');return MES[+m-1]+' '+a};
@@ -113,12 +124,13 @@ function equipos(){try{const m=JSON.parse(localStorage.getItem('ot_master')||'nu
 function ejemplo(){const eqs=equipos(),out=[],sis=Object.keys(CFG.sistemas||{MOTOR:[]}),mod=CFG.modosFalla||['DESGASTE'],pr=['ALTA','MEDIA','BAJA'];let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
   const hoy=new Date();for(let d=150;d>=0;d--){const f=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-d);
     eqs.forEach((e,i)=>{const p=rnd();if(p<0.035+(i%5)*0.006){const s=sis[Math.floor(rnd()*Math.min(sis.length,7))],comp=((CFG.sistemas||{})[s]||['—'])[0]||'';
-        out.push({id:'X'+out.length,fecha_inicio:f,tipo:'CORRECTIVO',evento:'NO PROGRAMADO',equipo:e[0],bien:e[1],sistema:s,componente:comp,modo_falla:mod[Math.floor(rnd()*Math.min(mod.length,6))],horas_parada:Math.round((1+rnd()*(i%4===0?14:6))*2)/2,horas_hombre:Math.round((2+rnd()*10)*2)/2,backlog:rnd()<0.25?'SI':'NO',prioridad:pr[Math.floor(rnd()*3)],trabajo:'REPARACION DE '+comp})}
-      else if(p<0.075){out.push({id:'X'+out.length,fecha_inicio:f,tipo:rnd()<0.75?'PREVENTIVO':(rnd()<0.5?'ENGRASE':'INSPECCION'),evento:'PROGRAMADO',equipo:e[0],bien:e[1],sistema:'',horas_parada:Math.round((2+rnd()*4)*2)/2,horas_hombre:Math.round((3+rnd()*6)*2)/2,backlog:rnd()<0.1?'SI':'NO',prioridad:'BAJA',trabajo:'MANTENIMIENTO PREVENTIVO'})}})}
+        out.push({id:'X'+out.length,fecha_inicio:f,tipo:rnd()<0.12?'DAÑO OPERACIONAL':'CORRECTIVO',evento:'NO PROGRAMADO',equipo:e[0],bien:e[1],sistema:s,componente:comp,modo_falla:mod[Math.floor(rnd()*Math.min(mod.length,6))],horas_parada:Math.round((1+rnd()*(i%4===0?14:6))*2)/2,horas_hombre:Math.round((2+rnd()*10)*2)/2,backlog:rnd()<0.25?'SI':'NO',prioridad:pr[Math.floor(rnd()*3)],trabajo:'REPARACION DE '+comp})}
+      else if(p<0.075){out.push({id:'X'+out.length,fecha_inicio:f,tipo:rnd()<0.75?'PREVENTIVO':['ENGRASE','INSPECCION','RELLENO DE NIVELES','PREDICTIVO'][Math.floor(rnd()*4)],evento:'PROGRAMADO',afecta_operacion:rnd()<0.8?'NO':'SI',equipo:e[0],bien:e[1],sistema:'',horas_parada:Math.round((0.5+rnd()*2)*2)/2,horas_hombre:Math.round((3+rnd()*6)*2)/2,backlog:rnd()<0.1?'SI':'NO',prioridad:'BAJA',trabajo:'MANTENIMIENTO PREVENTIVO'})}})}
   const prog=window.CFG_PROG_DEMO?window.CFG_PROG_DEMO():[],hoyS=new Date();
   // en el demo se ejecuta ~85% de los PM programados (para que el cumplimiento tenga sentido)
   for(let i=out.length-1;i>=0;i--)if(/PREVENT/.test(out[i].tipo))out.splice(i,1);
   prog.forEach(p=>{const f=fecha(p.fecha);if(f>hoyS)return;if(rnd()<0.9){const fe=new Date(f.getTime()+Math.round(rnd()*6-2)*864e5);if(fe>hoyS)return;out.push({id:'X'+out.length,fecha_inicio:fe,tipo:'PREVENTIVO',evento:'PROGRAMADO',equipo:p.equipo,bien:p.bien,pm_id:p.id,sistema:'',horas_parada:Math.round((2+rnd()*4)*2)/2,horas_hombre:Math.round((3+rnd()*6)*2)/2,backlog:rnd()<0.1?'SI':'NO',prioridad:'BAJA',trabajo:p.pm})}});
+  out.forEach(r=>{if(r.tipo==='PREDICTIVO')r.afecta_operacion='SI'});
   out.forEach(r=>{if(U(r.backlog)==='SI')r.backlog_hh=Math.round((3+rnd()*20)*2)/2});
   // algunos backlog ya atendidos
   out.filter(r=>U(r.backlog)==='SI').forEach((r,i)=>{if(i%2===0)out.push({id:'X'+out.length,fecha_inicio:new Date(Math.min(hoyS,r.fecha_inicio.getTime()+5*864e5)),tipo:'CORRECTIVO',evento:'PROGRAMADO',equipo:r.equipo,bien:r.bien,origen_backlog:r.id,sistema:r.sistema,horas_parada:2,horas_hombre:4,backlog:'NO',trabajo:'ATENCION DE BACKLOG'})});
@@ -156,8 +168,8 @@ function pmCumple(prog,ini,fin){let n=0;const hoy=new Date(),L=prog.filter(p=>p.
     if(hit){ok++;n++}else if(b<hoy){venc.push(p);n++}});
   return{n,ok,venc}}
 function kpis(rows,nEq,ini,fin){const dias=Math.max(1,Math.round((fin-ini)/864e5));const hp=nEq*dias*HPD;
-  const par=rows.reduce((a,r)=>a+num(r.horas_parada),0),corr=rows.filter(isCorr),parC=corr.reduce((a,r)=>a+num(r.horas_parada),0);
-  const dm=hp?Math.max(0,(hp-par)/hp):null;return{hp,par,dm,n:rows.length,nf:corr.length,mttr:corr.length?parC/corr.length:null,mtbf:corr.length?(hp-par)/corr.length:null,
+  const par=rows.reduce((a,r)=>a+hDM(r),0),dop=rows.filter(r=>cls(r)==='DAÑO OPERACIONAL'),ndm=rows.filter(r=>cls(r)==='NO AFECTA DM'),corr=rows.filter(isCorr),parC=corr.reduce((a,r)=>a+num(r.horas_parada),0);
+  const dm=hp?Math.max(0,(hp-par)/hp):null;return{hp,par,dm,nd:dop.length,parD:dop.reduce((a,r)=>a+num(r.horas_parada),0),nn:ndm.length,parN:ndm.reduce((a,r)=>a+num(r.horas_parada),0),n:rows.length,nf:corr.length,mttr:corr.length?parC/corr.length:null,mtbf:corr.length?(hp-par)/corr.length:null,
     prev:rows.filter(r=>/PREVENT/.test(U(r.tipo))).length,prog:rows.filter(r=>U(r.evento)==='PROGRAMADO').length,hh:rows.reduce((a,r)=>a+num(r.horas_hombre),0),blog:rows.filter(r=>U(r.backlog)==='SI').length}}
 const pct=x=>x==null?'—':(x*100).toFixed(1)+'%',h1=x=>x==null?'—':(x>=100?Math.round(x):x.toFixed(1))+' h';
 const bars=(pairs,fmt,MX)=>{if(!pairs.length)return '<p class="empty">Sin datos en este periodo.</p>';const mx=MX||Math.max(...pairs.map(p=>p[1]))||1;
@@ -197,13 +209,17 @@ function pintar(){
     prev:['% Preventivo',k.n?pct(k.prev/k.n):'—','Meta ≥ 60%',k.n?(k.prev/k.n>=0.6?'ok':'warn'):'',k.n&&pk.n?dl(k.prev/k.n,pk.prev/pk.n,1,P):''],
     prog:['% Programado',k.n?pct(k.prog/k.n):'—','Programado vs no programado','',k.n&&pk.n?dl(k.prog/k.n,pk.prog/pk.n,1,P):''],
     blp:['Backlog pendiente',blp,blogT+' generados · '+(blogT-blp)+' atendidos',blp?'warn':'ok',''],
+    dop:['Daño operacional',k.nd,h1(k.parD)+' de parada · baja la DM, no es falla',k.nd?'warn':'',dl(k.nd,pk.nd,0,N)],
+    ndm:['No afectan la DM',k.nn,h1(k.parN)+' en refrigerio, cambio de turno o stand-by','',''],
     n:['OT registradas',k.n,k.nf+' correctivas · '+k.prev+' preventivas','',dl(k.n,pk.n,1,N)],
     cot:['Costo por OT',k.n?money((mc+mo)/k.n):'—','promedio del periodo','',k.n&&pk.n?dl((mc+mo)/k.n,(pmc+pmo)/pk.n,0,M):''],
     mat:['Costo de materiales',money(mc),mats.length+' consumos','',dl(mc,pmc,0,M)],
     mo:['Costo de mano de obra',money(mo),Math.round(mo/(TAR||1))+' HH × '+MON+' '+TAR,'',dl(mo,pmo,0,M)]};
   const card=k2=>{const[t,v,s,c,dd]=C[k2];return '<div class="k '+c+'"><small>'+t+'</small><b>'+v+'</b>'+(dd?'<em class="dl">'+dd+'</em>':'')+'<span>'+s+'</span></div>'};
   $('kRes').innerHTML=['dm','mtbf','mttr','pm','bls','cos'].map(card).join('');
-  $('kCon').innerHTML=['nf','rep','par','dm'].map(card).join('');
+  $('kCon').innerHTML=['nf','rep','par','dm','dop','ndm'].map(card).join('');
+  const CC={'FALLA':'var(--bad)','DAÑO OPERACIONAL':'var(--warn)','PARADA PROGRAMADA':'var(--teal)','NO AFECTA DM':'var(--ok)'},hc=new Map(Object.keys(CC).map(x=>[x,0]));rows.forEach(r=>hc.set(cls(r),(hc.get(cls(r))||0)+num(r.horas_parada)));
+  $('clsh').innerHTML=bars([...hc].filter(x=>x[1]>0).map(([t,v])=>[t,v,CC[t]]),v=>Math.round(v)+' h');
   $('kPla').innerHTML=['pm','prev','prog','blp','bls','n'].map(card).join('');
   $('kCos').innerHTML=['cos','cot','mat','mo'].map(card).join('');
   // tendencia mensual
@@ -214,7 +230,7 @@ function pintar(){
   $('sist').innerHTML=bars(cuenta(rows.filter(isCorr),r=>r.sistema).slice(0,8));
   $('modos').innerHTML=bars(cuenta(rows.filter(isCorr).filter(r=>r.modo_falla),r=>r.modo_falla).slice(0,6));
   // equipos con menor DM
-  const dias=Math.max(1,Math.round((fin-ini)/864e5)),hp=dias*HPD,pe=new Map();rows.forEach(r=>{const b=U(r.bien);pe.set(b,(pe.get(b)||0)+num(r.horas_parada))});
+  const dias=Math.max(1,Math.round((fin-ini)/864e5)),hp=dias*HPD,pe=new Map();rows.forEach(r=>{const b=U(r.bien);pe.set(b,(pe.get(b)||0)+hDM(r))});
   $('peor').innerHTML=bars([...pe].map(([b,p])=>[b,Math.max(0,(hp-p)/hp)*100]).sort((a,b)=>a[1]-b[1]).slice(0,8).map(([b,v])=>[b,v,v>=meta*100?'var(--ok)':v>=meta*100-5?'var(--warn)':'var(--bad)']),v=>v.toFixed(1)+'%',100);
   const col={ALTA:'var(--bad)',MEDIA:'var(--warn)',BAJA:'var(--ok)'};
   $('blog').innerHTML=bars(cuenta(blPend,r=>r.prioridad).map(([p,v])=>[p,v,col[p]]));

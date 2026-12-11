@@ -96,6 +96,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .dlg.on{display:flex}
 .dlg div{background:var(--card);border-radius:12px;padding:20px;max-width:380px}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+.clas{margin:0;padding:8px 10px;border-radius:8px;font-size:13px;line-height:1.35;border-left:4px solid var(--line);background:rgba(127,127,127,.08)}.clas b{display:block;font-size:14px}.clas.f{border-color:#c0392b}.clas.d{border-color:#d68910}.clas.p{border-color:#2e86c1}.clas.n{border-color:#1e8449}
 </style>
 </head>
 <body>
@@ -103,7 +104,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.7.2</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.8</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -163,6 +164,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
       <div><label for="cod">Código del mecánico <small>(automático)</small></label><input type="text" id="cod" readonly tabindex="-1" placeholder="Sale al elegir los trabajadores"></div>
       <div><label for="turno">Turno</label><select id="turno"><option>DIA</option><option>NOCHE</option></select></div>
       <div><label for="prog">Tipo de evento</label><select id="prog"><option>PROGRAMADO</option><option>NO PROGRAMADO</option></select></div>
+      <div><label for="afop">¿Paró el equipo en horas de operación?</label><select id="afop"><option value="SI">SÍ – le quitó horas a la operación</option><option value="NO">NO – refrigerio, cambio de turno o stand-by</option></select></div>
+      <div class="full"><p class="clas" id="clas"></p></div>
       <div><label for="sist">Sistema</label><select id="sist"></select></div>
       <div><label for="comp">Componente</label><input type="text" id="comp" list="l_comp" placeholder="Elige o escribe"></div>
       <div><label for="modo">Modo de falla</label><select id="modo"></select></div>
@@ -203,7 +206,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 </main>
 <section id="vKpi"><iframe id="kf" title="KPIs de mantenimiento"></iframe></section>
 <div class="bar"><div class="in">
-  <div class="prog" id="prog"><i></i></div>
+  <div class="prog" id="pbar"><i></i></div>
   <span class="msg" id="msg">Los datos se guardan solos en este celular mientras llenas.</span>
   <button class="btn" id="share" type="button" hidden>Compartir</button><button class="btn" id="again" type="button" hidden>Descargar otra vez</button>
   <button class="btn pri" id="gen" type="button">Generar PDF</button>
@@ -220,7 +223,7 @@ const $=id=>document.getElementById(id);
 const CFG=window.CFG||{},BK=(CFG.backend&&CFG.backend.tipo)||'demo',SHEET_URL=BK==='demo'?'':(CFG.backend.url||'');
 const EQ=()=>{try{const m=JSON.parse(store0('ot_master')||'null');if(Array.isArray(m)&&m.length)return m}catch(e){}return CFG.equipos||[]};
 function store0(k){try{return localStorage.getItem(k)}catch(e){return null}}
-const F=['trabajo','ot','estado','equipo','bien','tipo','frente','horo','unidad','fini','hini','ffin','hfin','falla','causa','desc','trab','sup','obs','pm','blhh','eqest','cod','turno','prog','sist','comp','modo','ccat','pini','pfin','hh','blog','prio','blogd'];
+const F=['trabajo','ot','estado','equipo','bien','tipo','frente','horo','unidad','fini','hini','ffin','hfin','falla','causa','desc','trab','sup','obs','pm','blhh','eqest','cod','turno','prog','afop','sist','comp','modo','ccat','pini','pfin','hh','blog','prio','blogd'];
 const HIST=['trabajo','equipo','bien','frente','sup','cod'];
 let photos=[],uid=0,mode='cover',busy=false,lastPdf=null,reps=[],otId='',origen=null,avi=null;
 const newId=()=>'OT-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
@@ -301,7 +304,13 @@ function ctrlUpd(){
   $('hh').value=c.hhSug!=null?c.hhSug:'';if(c.hhSug!=null)t.push('HH: '+c.dur+' h × '+c.nt+' trabajador'+(c.nt>1?'es':'')+' = '+c.hhSug+' HH');
   $('cod').value=codTrab();
   $('calc').textContent=t.join(' · ');
+  const k=clasif(U($('tipo').value),$('prog').value,$('afop').value),T=CLAS[k];$('clas').className='clas '+T[0];$('clas').innerHTML='<b>Para indicadores: '+k+'</b>'+T[1];
 }
+const CLAS={'FALLA':['f','Cuenta para la DM, el MTBF y el MTTR.'],'DAÑO OPERACIONAL':['d','Baja la DM, pero no cuenta como falla de mantenimiento: se reporta aparte (mala operación o accidente).'],
+  'PARADA PROGRAMADA':['p','Baja la DM, pero no cuenta como falla (no afecta MTBF ni MTTR).'],'NO AFECTA DM':['n','No baja la DM ni cuenta como falla. Solo suma HH y costo.']};
+function clasif(tipo,ev,af){tipo=U(tipo);if(af==='NO')return 'NO AFECTA DM';if(/DAÑO|DANO/.test(tipo))return 'DAÑO OPERACIONAL';if(/CORRECT/.test(tipo)&&ev==='NO PROGRAMADO')return 'FALLA';return 'PARADA PROGRAMADA'}
+const SIN_PARO=/ENGRASE|RELLENO|INSPECC|LAVADO/;
+$('tipo').addEventListener('change',()=>{const t=U($('tipo').value);$('afop').value=SIN_PARO.test(t)?'NO':'SI';if(/DAÑO|DANO/.test(t))$('prog').value='NO PROGRAMADO';else $('prog').value=/CORRECT/.test(t)?'NO PROGRAMADO':'PROGRAMADO';saveDraft();ctrlUpd()});
 document.querySelector('main').addEventListener('change',e=>{if(F.includes(e.target.id)){saveDraft();upd();ctrlUpd()}});
 function msg(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
 
@@ -453,7 +462,7 @@ function check(){
 $('gen').onclick=async()=>{
   if(busy||!check())return;
   if(!window.jspdf){msg('No cargó el generador de PDF. Revisa tu conexión y recarga la página.',true);return}
-  busy=true;upd();$('prog').style.display='block';const bar=$('prog').firstElementChild;
+  busy=true;upd();$('pbar').style.display='block';const bar=$('pbar').firstElementChild;
   const name=fname();
   try{
     const v={};for(const k of F)v[k]=k==='estado'?$(k).value:U($(k).value);
@@ -484,14 +493,14 @@ $('gen').onclick=async()=>{
     }
     const m0=$('msg').textContent,e0=$('msg').classList.contains('err');limpiar(true);msg(m0+' · Formulario listo para la siguiente OT.',e0);
   }catch(e){msg('No se pudo generar el PDF: '+(e&&e.message||e),true)}
-  finally{busy=false;$('prog').style.display='none';bar.style.width='0';upd()}
+  finally{busy=false;$('pbar').style.display='none';bar.style.width='0';upd()}
 };
 function record(v,nf,name){
   const c=calc(),nt=c.nt;
   const hh=c.hhSug;
   return{accion:'ot',empresa:CFG.empresa||'',id:otId,registro:new Date().toISOString(),ot:v.ot,trabajo:v.trabajo,estado:v.estado,equipo:v.equipo,bien:v.bien,tipo:v.tipo,frente:v.frente,horometro:v.horo,unidad:v.unidad,
     fecha_inicio:v.fini,hora_inicio:v.hini,fecha_termino:v.ffin,hora_final:v.hfin,duracion_h:c.dur,falla:v.falla,causa:v.causa,descripcion:v.desc,trabajadores:v.trab.split('\n').filter(x=>x.trim()).join(', '),n_trabajadores:nt,
-    supervisor:v.sup,materiales:v.mat,costo_materiales:matCosto(),origen_backlog:origen?origen.id:'',aviso_preuso:avi?avi.id:'',observaciones:v.obs,estado_equipo:v.eqest,cod_mecanico:v.cod,turno:v.turno,evento:v.prog,sistema:v.sist,componente:v.comp,modo_falla:v.modo,causa_raiz:v.ccat,
+    supervisor:v.sup,materiales:v.mat,costo_materiales:matCosto(),origen_backlog:origen?origen.id:'',aviso_preuso:avi?avi.id:'',observaciones:v.obs,estado_equipo:v.eqest,cod_mecanico:v.cod,turno:v.turno,evento:v.prog,afecta_operacion:v.afop,clasif_kpi:clasif(v.tipo,v.prog,v.afop),sistema:v.sist,componente:v.comp,modo_falla:v.modo,causa_raiz:v.ccat,
     inicio_parada:$('pini').value.replace('T',' '),fin_parada:$('pfin').value.replace('T',' '),horas_parada:c.par,horas_hombre:hh,backlog:v.blog,backlog_desc:v.blog==='SI'?v.blogd:'',backlog_hh:v.blog==='SI'?(+$('blhh').value||''):'',pm_id:$('pm').value,prioridad:v.prio,n_fotos:nf,archivo:name,
     repuestos:reps.filter(r=>U(r.des)).map(r=>{const m=catFind(r.des,r.par),pu=m?+m[3]||0:0;return{descripcion:U(r.des),unidad:U(r.und),cantidad:+r.can||0,n_parte:U(r.par),precio:pu,costo:Math.round(pu*(+r.can||0)*100)/100}})};
 }
@@ -569,7 +578,7 @@ $('blbB').onclick=()=>{$('bll').innerHTML=BL.slice().sort((a,b)=>(PR[U(a.priorid
 $('bdNo').onclick=()=>$('bdlg').classList.remove('on');
 $('bll').addEventListener('click',e=>{const d=e.target.closest('[data-bl]');if(!d)return;const r=BL.find(x=>String(x.id)===d.dataset.bl);if(!r)return;
   origen={id:r.id,bien:U(r.bien),desc:U(r.backlog_desc)};$('bien').value=U(r.bien);$('equipo').value=U(r.equipo);$('frente').value=$('frente').value||U(r.frente);
-  if(!$('trabajo').value)$('trabajo').value=U(r.backlog_desc).slice(0,80);if(r.fuente){$('falla').value=$('falla').value||U(r.obs);if(!$('obs').value)$('obs').value='BACKLOG DEL PRE-USO, OBSERVACIÓN REPORTADA POR '+U(r.por)+(r.rep?'. REPUESTOS: '+U(r.rep):'')+'.'}$('prio').value=U(r.prioridad)||'MEDIA';$('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('prog').value='PROGRAMADO';
+  if(!$('trabajo').value)$('trabajo').value=U(r.backlog_desc).slice(0,80);if(r.fuente){$('falla').value=$('falla').value||U(r.obs);if(!$('obs').value)$('obs').value='BACKLOG DEL PRE-USO, OBSERVACIÓN REPORTADA POR '+U(r.por)+(r.rep?'. REPUESTOS: '+U(r.rep):'')+'.'}$('prio').value=U(r.prioridad)||'MEDIA';$('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('prog').value='PROGRAMADO';$('afop').value='SI';
   saveDraft();$('bdlg').classList.remove('on');blUpd();msg('OT creada desde el backlog. Completa los datos del trabajo realizado.')});
 $('bloX').onclick=()=>{origen=null;saveDraft();blUpd()};
 // ===== Avisos de falla del pre-uso =====
@@ -631,7 +640,7 @@ $('adNo').onclick=()=>$('adlg').classList.remove('on');
 $('all').addEventListener('click',async e=>{const d=e.target.closest('[data-av]');if(!d)return;const a=AV.find(x=>x.id===d.dataset.av);if(!a)return;
   avi={id:a.id,codigo:U(a.codigo),desc:U(a.desc),crit:a.crit,horo:a.horo!=null?a.horo:'',unidad:a.unidad||'',prev:[a.estado||'PENDIENTE',a.n_ot||'',a.nota||'']};$('bien').value=U(a.codigo);$('equipo').value=U(a.equipo);
   $('tipo').value=[...$('tipo').options].some(o=>o.value==='CORRECTIVO')?'CORRECTIVO':$('tipo').value;$('falla').value=U(a.desc);
-  const sg=sugerir(a.desc);$('trabajo').value=sg.trab.slice(0,90);if($('prog'))$('prog').value='NO PROGRAMADO';
+  const sg=sugerir(a.desc);$('trabajo').value=sg.trab.slice(0,90);if($('prog'))$('prog').value='NO PROGRAMADO';$('afop').value='SI';
   if(a.horo!==''&&a.horo!=null)$('horo').value=a.horo;if(a.unidad)$('unidad').value=U(a.unidad);if(a.frente&&!$('frente').value)$('frente').value=U(a.frente);
   if(sg.sist&&[...$('sist').options].some(o=>o.value===sg.sist)){$('sist').value=sg.sist;compList();$('comp').value=sg.comp}
   if(sg.modo&&[...$('modo').options].some(o=>o.value===sg.modo))$('modo').value=sg.modo;
