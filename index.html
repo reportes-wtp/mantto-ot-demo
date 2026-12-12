@@ -104,7 +104,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.1</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.2</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -114,6 +114,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="blb" id="blb" hidden><span id="blbT"></span><button class="btn" type="button" id="blbB">Ver</button></div>
     <div class="blb" id="blo" hidden style="background:light-dark(#e7f4ee,#12301f);border-color:light-dark(#9fd3b5,#2c6a45)"><span id="bloT"></span><button class="btn" type="button" id="bloX">Quitar</button></div>
     <div class="blb" id="tub" hidden style="background:light-dark(#fdecec,#3a1414);border-color:light-dark(#f2b8b8,#6e2626)"><span id="tubT"></span><button class="btn" type="button" id="tubB">Cerrar turno</button></div>
+    <div style="margin-bottom:10px"><label for="yo">Este celular es de</label><select id="yo"><option value="">— Elige tu nombre —</option></select></div>
     <div class="row" style="gap:8px;margin-bottom:14px"><button class="btn" type="button" id="indB" style="flex:1">⏱ Tiempo no productivo</button><button class="btn" type="button" id="tcB" style="flex:1">🕔 Cerrar mi turno</button></div>
     <h2>Datos de la OT</h2>
     <div class="g">
@@ -541,7 +542,7 @@ $('iTr').innerHTML=(CFG.tecnicos||[]).map(t=>'<option value="'+esc(U(t[0]))+'">'
 $('iTi').innerHTML=TIND().map(t=>'<option>'+esc(t)+'</option>').join('');
 function indHoy(n){const f=$('iFe').value;let h=0;try{JSON.parse(store.get('ot_ind')||'[]').forEach(r=>{if(r.fecha===f&&r.trabajador===n)h+=+r.horas||0})}catch(e){}return h}
 function indInfo(){const n=$('iTr').value;$('iMsg').textContent=n?'Ya registrado hoy para '+n+': '+(Math.round(indHoy(n)*10)/10)+' h de tiempo no productivo.':''}
-$('indB').onclick=()=>{$('iFe').value=today();$('iHi').value=$('iHf').value='';$('iOb').value='';const t=TR&&TR.find(Boolean);if(t)$('iTr').value=NM(t);indInfo();$('idlg').classList.add('on')};
+$('indB').onclick=()=>{$('iFe').value=today();$('iHi').value=$('iHf').value='';$('iOb').value='';const t=TR&&TR.find(Boolean),yo=store.get('ot_yo');if(yo)$('iTr').value=yo;else if(t)$('iTr').value=NM(t);indInfo();$('idlg').classList.add('on')};
 $('iNo').onclick=()=>$('idlg').classList.remove('on');$('iTr').onchange=indInfo;
 $('iSi').onclick=async()=>{const hi=$('iHi').value,hf=$('iHf').value;if(!hi||!hf){$('iMsg').textContent='Pon la hora de inicio y de fin.';return}
   const[a,b]=[hi,hf].map(x=>{const[h,m]=x.split(':');return +h*60+ +m});let d=b-a;if(d<=0)d+=1440;const hrs=Math.round(d/60*100)/100;if(hrs>12){$('iMsg').textContent='Revisa las horas: salen más de 12 h.';return}
@@ -557,9 +558,9 @@ function actividades(nom){const L=[];J('ot_db').forEach(r=>{if(!String(r.trabaja
   J('ot_ind').forEach(r=>{if(r.trabajador!==nom||!r.hora_inicio)return;const a=mins(r.fecha,r.hora_inicio);let b=mins(r.fecha,r.hora_fin);if(b<=a)b+=1440;L.push({a,b,c:'np',t:r.tipo+(r.detalle?' · '+r.detalle:''),dt:r.detalle,tp:r.tipo})});return L}
 function cerrados(){return J('ot_turnos')}
 function turnosPend(noms){const hoy=today(),out=[];noms.forEach(n=>{const fs=new Set();actividades(n).forEach(x=>{const d=new Date(x.a*6e4).toISOString().slice(0,10);if(d<hoy)fs.add(d)});[...fs].sort().forEach(f=>{if(!cerrados().some(c=>c.trabajador===n&&c.fecha===f))out.push({nom:n,fecha:f})})});return out}
-function tuUpd(){const noms=(CFG.tecnicos||[]).map(t=>U(t[0])),pe=turnosPend(noms);$('tub').hidden=!pe.length;if(pe.length){$('tubT').textContent='⛔ Turnos sin cerrar: '+pe.slice(0,3).map(x=>x.nom.split(' ')[0]+' ('+fmtF(x.fecha)+')').join(', ')+(pe.length>3?' y '+(pe.length-3)+' más':'')+'. No podrán generar OT hasta cerrarlos.';$('tubB').onclick=()=>tAbrir(pe[0].nom,pe[0].fecha)}}
-$('tTr').innerHTML=$('iTr').innerHTML;$('tHs').innerHTML=TURNOS().map(h=>'<option value="'+h+'">'+h+' h</option>').join('');
-function tAbrir(nom,fecha){if(nom)$('tTr').value=nom;else if(!$('tTr').dataset.set){const t=TR&&TR.find(Boolean);if(t)$('tTr').value=NM(t)}$('tTr').dataset.set=1;if(fecha)$('tFe').value=fecha;else if(!$('tFe').value)$('tFe').value=today();if(!$('tHi').value)$('tHi').value=CFG.inicioTurno||'07:00';tPintar();$('tdlg').classList.add('on')}
+function tuUpd(){const yo=store.get('ot_yo')||'',pe=yo?turnosPend([yo]):[];$('tub').hidden=!pe.length;if(pe.length){$('tubT').textContent='⛔ Tienes '+(pe.length>1?pe.length+' turnos sin cerrar ('+pe.map(x=>fmtF(x.fecha)).join(', ')+')':'el turno del '+fmtF(pe[0].fecha)+' sin cerrar')+'. No puedes generar OT hasta cerrarlo.';$('tubB').onclick=()=>tAbrir(pe[0].nom,pe[0].fecha)}}
+$('tTr').innerHTML=$('iTr').innerHTML;$('yo').innerHTML+=$('iTr').innerHTML;$('yo').value=store.get('ot_yo')||'';$('yo').onchange=()=>{store.set('ot_yo',$('yo').value);$('tTr').dataset.set='';tuUpd()};$('tHs').innerHTML=TURNOS().map(h=>'<option value="'+h+'">'+h+' h</option>').join('');
+function tAbrir(nom,fecha){const yo=store.get('ot_yo');if(nom)$('tTr').value=nom;else if(!$('tTr').dataset.set){const t=TR&&TR.find(Boolean);if(yo)$('tTr').value=yo;else if(t)$('tTr').value=NM(t)}$('tTr').dataset.set=1;if(fecha)$('tFe').value=fecha;else if(!$('tFe').value)$('tFe').value=today();if(!$('tHi').value)$('tHi').value=CFG.inicioTurno||'07:00';tPintar();$('tdlg').classList.add('on')}
 function tPintar(){const n=$('tTr').value,f=$('tFe').value,HS=+$('tHs').value;if(!n||!f||!$('tHi').value)return;const A=mins(f,$('tHi').value),B=A+HS*60,RF=(+CFG.refrigerio||0)*60;
   let L=actividades(n).filter(x=>x.b>A&&x.a<B).map(x=>({...x,a:Math.max(x.a,A),b:Math.min(x.b,B)}));
   if(RF){const r0=mins(f,CFG.horaRefrigerio||'12:00')+(mins(f,CFG.horaRefrigerio||'12:00')<A?1440:0);if(r0>=A&&r0+RF<=B)L.push({a:r0,b:r0+RF,c:'rf',t:'Refrigerio'})}
