@@ -53,6 +53,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .k em.dl{display:block;font-style:normal;margin:2px 0 2px}.k i.d{font-style:normal;font-size:12px;font-weight:700}.k i.up{color:var(--ok)}.k i.dn{color:var(--bad)}.k i.eq{color:var(--mut)}
 .crit p{margin:0 0 8px;font-size:13px;line-height:1.4}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:6px 4px}.tbl td{border-bottom:1px solid var(--line);padding:6px 4px}.tbl .n{text-align:right}.tbl .ok{color:var(--ok);font-weight:700}.tbl .warn{color:var(--warn);font-weight:700}.tbl .bad{color:var(--bad);font-weight:700}
+.leg{font-size:12px;color:var(--mut);margin:-4px 0 10px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}.leg i:first-child{margin-left:0}.stk{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--line)}.stk i{display:block;height:100%}.sr{margin-bottom:10px}.sr .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px}
 </style>
 </head>
 <body>
@@ -91,9 +92,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="card"><h2>Consumo de materiales (mayor costo)</h2><div id="mtop"></div></div>
     <div class="card"><h2>Costo de materiales por equipo</h2><div id="meq"></div></div></div></section>
   <section data-sec="tar" hidden><div class="kpis" id="kTar"></div><div class="grid">
-    <div class="card"><h2>Cobertura de HH por trabajador (HH en OT ÷ HH tareadas)</h2><div id="tarT"></div></div>
-    <div class="card"><h2>Días con horas sin reportar en OT</h2><div id="tarF"></div></div>
-    <div class="card"><h2>Cómo se lee</h2><div class="crit"><p>Se cruzan las horas del <b>tareo</b> de cada trabajador con las horas hombre que registró en sus OT el mismo día.</p><p>Si un mecánico tareó 11 h y sus OT solo suman 6.5 h, faltan 4.5 h de trabajos por reportar. Lo ideal es corregirlo el mismo día, cuando todavía recuerda lo que hizo.</p><p>Meta: cobertura ≥ <span id="tarM"></span>. En un día se marca faltante si quedan más de 1 h sin reportar.</p></div></div></div></section>
+    <div class="card"><h2>¿En qué se fue el tareo de cada trabajador?</h2><div class="leg"><i style="background:var(--teal)"></i>OT <i style="background:#8fa3b8"></i>No productivo <i style="background:#d9dee5"></i>Refrigerio <i style="background:var(--bad)"></i>Sin justificar</div><div id="tarB"></div></div>
+    <div class="card"><h2>Detalle por trabajador</h2><div id="tarT"></div></div>
+    <div class="card"><h2>Tiempo no productivo por tipo</h2><div id="tarI"></div></div>
+    <div class="card"><h2>Días con horas sin justificar (revisar con el supervisor)</h2><div id="tarF"></div></div>
+    <div class="card"><h2>Cómo se lee</h2><div class="crit"><p><b>Tareo</b> = OT + tiempo no productivo (traslado, esperas, charla, sin intervención…) + refrigerio + <b style="color:var(--bad)">sin justificar</b>.</p><p><b>Tiempo justificado</b> = (OT + no productivo + refrigerio) ÷ tareo. Debe estar cerca de 100 %. Lo que falta son horas que nadie sabe en qué se usaron: ahí está el trabajo sin reportar. Meta ≥ <span id="tarM"></span>.</p><p><b>Utilización de mano de obra</b> = horas en OT ÷ (tareo − refrigerio). En la industria es normal entre 40 % y 60 %. No mide al mecánico: muestra cuánto tiempo se pierde en traslados y esperas, para mejorar la planificación.</p></div></div></div></section>
   <section data-sec="ots" hidden><div class="card"><input id="q" type="search" placeholder="Buscar por equipo, trabajo, tipo o sistema" style="width:100%;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:15px;background:var(--bg);color:var(--ink);margin-bottom:8px"><div id="ult"></div></div></section>
 </main>
 <script>
@@ -120,7 +123,7 @@ const hDM=r=>cls(r)==='NO AFECTA DM'?0:num(r.horas_parada);
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const MES=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SET','OCT','NOV','DIC'];
 const ymTxt=k=>{const[a,m]=k.split('-');return MES[+m-1]+' '+a};
-let ROWS=[],EQS=[],MATS=[],PROG=[],TAREO=[],demo=false;const TAR=+CFG.tarifaHH||0,VEN=CFG.ventanaPM||[-3,7];const MON=CFG.moneda||'S/';
+let ROWS=[],EQS=[],MATS=[],PROG=[],TAREO=[],IND=[],demo=false;const TAR=+CFG.tarifaHH||0,VEN=CFG.ventanaPM||[-3,7];const MON=CFG.moneda||'S/';
 const money=v=>MON+' '+Math.round(v).toLocaleString('es-PE');
 const precio=(m,p)=>{const c=(CFG.materiales||[]).find(x=>(p&&U(x[2])===U(p))||U(x[0])===U(m));return c?+c[3]||0:0};
 
@@ -140,22 +143,29 @@ function ejemplo(){const eqs=equipos(),out=[],sis=Object.keys(CFG.sistemas||{MOT
   // algunos backlog ya atendidos
   out.filter(r=>U(r.backlog)==='SI').forEach((r,i)=>{if(i%2===0)out.push({id:'X'+out.length,fecha_inicio:new Date(Math.min(hoyS,r.fecha_inicio.getTime()+5*864e5)),tipo:'CORRECTIVO',evento:'PROGRAMADO',equipo:r.equipo,bien:r.bien,origen_backlog:r.id,sistema:r.sistema,horas_parada:2,horas_hombre:4,backlog:'NO',trabajo:'ATENCION DE BACKLOG'})});
   const cat=CFG.materiales||[];out.forEach(r=>{if(!cat.length)return;const n=/PREVENT/.test(r.tipo)?3:1+Math.floor(rnd()*2);r.repuestos=[];for(let k=0;k<n;k++){const m=/PREVENT/.test(r.tipo)?cat[[0,5,6,9][k%4]]||cat[0]:cat[Math.floor(rnd()*cat.length)];const can=m[1]==='UND'||m[1]==='JGO'?1:Math.round((1+rnd()*4)*2)/2;r.repuestos.push({descripcion:m[0],unidad:m[1],cantidad:can,precio:+m[3]||0,costo:can*(+m[3]||0)})}});
-  // trabajadores y tareo de ejemplo
-  const tec=(CFG.tecnicos||[]).map(t=>U(t[0])),HT=+CFG.horasTurno||11,dh=new Map();
+  // trabajadores, tareo y tiempo no productivo de ejemplo
+  const tec=(CFG.tecnicos||[]).map(t=>U(t[0])),HT=+CFG.horasTurno||10,RF=+CFG.refrigerio||0,dh=new Map();
   if(tec.length){out.forEach(r=>{const n=rnd()<0.6?1:2,a=Math.floor(rnd()*tec.length),L=[tec[a]];if(n>1)L.push(tec[(a+1+Math.floor(rnd()*(tec.length-1)))%tec.length]);r.trabajadores=L.join(', ');
-      const hw=num(r.horas_hombre)/L.length,k=r.fecha_inicio.toDateString();L.forEach(x=>{const kk=k+'|'+x;dh.set(kk,(dh.get(kk)||0)+hw)})});
-    window._tareoDemo=[...dh].map(([kk,h])=>{const[k,x]=kk.split('|');const c=rnd()<0.78?1:0.45+rnd()*0.4;return{f:new Date(k),nom:x,h:Math.min(HT+1,Math.max(4,h,Math.round(h/c*2)/2))}})}
+      const hw=num(r.horas_hombre)/L.length,k=new Date(r.fecha_inicio).toDateString();L.forEach(x=>{const kk=k+'|'+x;dh.set(kk,(dh.get(kk)||0)+hw)})});
+    const TT=[],II=[],h0=new Date(),TI=CFG.tiposIndirectos||['TRASLADO','CHARLA / ATS / PERMISOS','ESPERA DE REPUESTO','SIN INTERVENCIÓN (DISPONIBLE)'];
+    for(let d=150;d>=0;d--){const f=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()-d);if(f.getDay()===0)continue;
+      tec.forEach(x=>{const o=dh.get(f.toDateString()+'|'+x)||0,t=Math.max(HT,Math.ceil(o+RF+0.5));TT.push({f,nom:x,h:t});
+        let rest=Math.max(0,t-o-RF);const add=(tp,h)=>{h=Math.round(Math.min(h,rest)*2)/2;if(h>0){II.push({f,nom:x,tipo:tp,h});rest-=h}};
+        add(TI[1]||'CHARLA / ATS / PERMISOS',0.5);add(TI[0]||'TRASLADO',1+Math.round(rnd()*2)/2);if(rnd()<0.3)add(TI[2]||'ESPERA DE REPUESTO',0.5+Math.round(rnd()*3)/2);
+        const gap=rnd()<0.18?1+Math.round(rnd()*6)/2:0;add(TI[4]||TI[3]||'SIN INTERVENCIÓN',Math.max(0,rest-gap))})}
+    window._tareoDemo=TT;window._indDemo=II}
   return out}
 async function cargar(){
   let rows=[];EQS=equipos();
   if(BK==='demo'||!URL_){try{rows=JSON.parse(localStorage.getItem('ot_db')||'[]')}catch(e){}
     if(rows.length<20){demo=true;rows=rows.concat(ejemplo())}}
-  else{try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();rows=(j&&j.rows)||[];window._mats=(j&&j.mats)||[];window._prog=(j&&j.prog)||[];window._tareo=(j&&j.tareo)||[];localStorage.setItem('ot_dash_tareo',JSON.stringify(window._tareo));localStorage.setItem('ot_dash_cache',JSON.stringify(rows));localStorage.setItem('ot_dash_mats',JSON.stringify(window._mats));localStorage.setItem('ot_dash_prog',JSON.stringify(window._prog))}
-    catch(e){try{rows=JSON.parse(localStorage.getItem('ot_dash_cache')||'[]');window._mats=JSON.parse(localStorage.getItem('ot_dash_mats')||'[]');window._prog=JSON.parse(localStorage.getItem('ot_dash_prog')||'[]');window._tareo=JSON.parse(localStorage.getItem('ot_dash_tareo')||'[]')}catch(_){}$('note').hidden=false;$('note').textContent='Sin conexión: se muestran los últimos datos descargados.'}}
+  else{try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();rows=(j&&j.rows)||[];window._mats=(j&&j.mats)||[];window._prog=(j&&j.prog)||[];window._tareo=(j&&j.tareo)||[];window._ind=(j&&j.indirectos)||[];localStorage.setItem('ot_dash_tareo',JSON.stringify(window._tareo));localStorage.setItem('ot_dash_ind',JSON.stringify(window._ind));localStorage.setItem('ot_dash_cache',JSON.stringify(rows));localStorage.setItem('ot_dash_mats',JSON.stringify(window._mats));localStorage.setItem('ot_dash_prog',JSON.stringify(window._prog))}
+    catch(e){try{rows=JSON.parse(localStorage.getItem('ot_dash_cache')||'[]');window._mats=JSON.parse(localStorage.getItem('ot_dash_mats')||'[]');window._prog=JSON.parse(localStorage.getItem('ot_dash_prog')||'[]');window._tareo=JSON.parse(localStorage.getItem('ot_dash_tareo')||'[]');window._ind=JSON.parse(localStorage.getItem('ot_dash_ind')||'[]')}catch(_){}$('note').hidden=false;$('note').textContent='Sin conexión: se muestran los últimos datos descargados.'}}
   ROWS=rows.map(norm).map(r=>({...r,_f:fecha(r.fecha_inicio)})).filter(r=>r._f);
   // tareo: hoja TAREO (FECHA, TRABAJADOR o CODIGO, HORAS). En demo se arma de ejemplo.
   const TEC=CFG.tecnicos||[],nomDe=x=>{const u=U(x).split(' – ')[0].trim(),t=TEC.find(t=>U(t[0])===u||U(t[2])===u);return t?U(t[0]):u};
-  TAREO=[];if(demo||BK==='demo'||!URL_){TAREO=window._tareoDemo||[]}
+  TAREO=[];IND=[];if(demo||BK==='demo'||!URL_){TAREO=window._tareoDemo||[];IND=(window._indDemo||[]).slice();try{JSON.parse(localStorage.getItem('ot_ind')||'[]').forEach(o=>{const f=fecha(o.fecha);if(f)IND.push({f,nom:nomDe(o.trabajador),tipo:U(o.tipo),h:num(o.horas)})})}catch(e){}}
+  if(!(demo||BK==='demo'||!URL_))(window._ind||[]).forEach(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const f=fecha(g('FECHA'));const n=nomDe(g('TRABAJADOR'));if(f&&n)IND.push({f,nom:n,tipo:U(g('TIPO')),h:num(g('HORAS'))})});
   else(window._tareo||[]).forEach(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const f=fecha(g('FECHA'));const n=nomDe(g('TRABAJADOR')||g('CODIGO')||g('NOMBRE'));if(f&&n)TAREO.push({f,nom:n,h:num(g('HORAS'))})});
   ROWS.forEach(r=>{const L=String(r.trabajadores||'').split(/,|\n/).map(nomDe).filter(Boolean);r._tr=L;r._hhw=L.length?num(r.horas_hombre)/L.length:0});
   PROG=(BK==='demo'||!URL_)?(window.CFG_PROG_DEMO?window.CFG_PROG_DEMO():[]):(window._prog||[]).map(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const fe=String(g('FECHA')).slice(0,10);return{id:g('ID')||('PM-'+U(g('CODIGO'))+'-'+fe),bien:U(g('CODIGO')||g('N° BIEN')),equipo:U(g('EQUIPO')),pm:U(g('PM')),fecha:fe}});
@@ -264,16 +274,22 @@ function pintar(){
   $('mtop').innerHTML=tm.size?'<table><tr><th>Material</th><th class="n">Cant.</th><th class="n">Costo</th></tr>'+[...tm].sort((a,b)=>b[1].c-a[1].c||b[1].q-a[1].q).slice(0,8).map(([n,o])=>'<tr><td>'+esc(n)+'</td><td class="n">'+(Math.round(o.q*10)/10)+' '+esc(o.u)+'</td><td class="n">'+(o.c?money(o.c):'—')+'</td></tr>').join('')+'</table>':'<p class="empty">Sin consumos en este periodo.</p>';
   const ce=new Map();mats.forEach(m=>ce.set(m.bien,(ce.get(m.bien)||0)+m.costo));
   $('meq').innerHTML=bars([...ce].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8),money);
-  // --- tareo vs OT ---
-  const MC=+CFG.metaCobertura||0.85;$('tarM').textContent=Math.round(MC*100)+'%';
-  const tz=TAREO.filter(t=>t.f>=ini&&t.f<=fin),hoT=new Map();ROWS.filter(r=>r._f>=ini&&r._f<=fin).forEach(r=>r._tr.forEach(x=>{const k=r._f.toDateString()+'|'+x;hoT.set(k,(hoT.get(k)||0)+r._hhw)}));
-  const pt=new Map(),fal=[];tz.forEach(t=>{const k=t.f.toDateString()+'|'+t.nom,o=hoT.get(k)||0,e=pt.get(t.nom)||{t:0,o:0,d:0};e.t+=t.h;e.o+=Math.min(o,t.h);if(t.h-o>1){e.d++;fal.push({f:t.f,nom:t.nom,t:t.h,o})}pt.set(t.nom,e)});
-  const sT=[...pt.values()].reduce((a,e)=>a+e.t,0),sO=[...pt.values()].reduce((a,e)=>a+e.o,0),cobT=sT?sO/sT:null,cl=x=>x==null?'':x>=MC?'ok':x>=MC-0.1?'warn':'bad',r1=x=>(Math.round(x*10)/10).toLocaleString('es-PE');
-  const kt=(t,v,sub,c)=>'<div class="k '+(c||'')+'"><small>'+t+'</small><b>'+v+'</b><span>'+sub+'</span></div>';
-  $('kTar').innerHTML=TAREO.length?kt('Cobertura de HH',pct(cobT),'Meta ≥ '+Math.round(MC*100)+'%',cl(cobT))+kt('HH tareadas',r1(sT),pt.size+' trabajadores en el periodo')+kt('HH en OT',r1(sO),'reportadas en las OT')+kt('HH sin reportar',r1(sT-sO),fal.length+' días con faltante',sT-sO>0?'warn':'ok'):'<p class="empty">Aún no hay tareo cargado. Pega el tareo diario en la hoja TAREO (FECHA, TRABAJADOR, HORAS).</p>';
-  $('tarT').innerHTML=pt.size?'<table class="tbl"><tr><th>Trabajador</th><th class="n">Tareo</th><th class="n">En OT</th><th class="n">Cobertura</th><th class="n">Días con faltante</th></tr>'+[...pt].sort((a,b)=>(a[1].o/a[1].t)-(b[1].o/b[1].t)).map(([n,e])=>{const c=e.t?e.o/e.t:0;return '<tr><td>'+esc(n)+'</td><td class="n">'+r1(e.t)+'</td><td class="n">'+r1(e.o)+'</td><td class="n '+cl(c)+'">'+pct(c)+'</td><td class="n">'+e.d+'</td></tr>'}).join('')+'</table>':'<p class="empty">Sin tareo en este periodo.</p>';
-  fal.sort((a,b)=>b.f-a.f||(b.t-b.o)-(a.t-a.o));
-  $('tarF').innerHTML=fal.length?'<table class="tbl"><tr><th>Fecha</th><th>Trabajador</th><th class="n">Tareo</th><th class="n">En OT</th><th class="n">Falta</th></tr>'+fal.slice(0,40).map(x=>'<tr><td>'+x.f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(x.nom)+'</td><td class="n">'+r1(x.t)+'</td><td class="n">'+r1(x.o)+'</td><td class="n bad">'+r1(x.t-x.o)+' h</td></tr>').join('')+'</table>'+(fal.length>40?'<p class="empty">Se muestran los 40 más recientes de '+fal.length+'.</p>':''):'<p class="empty">Todo el tareo del periodo está cubierto por OT.</p>';
+  // --- tareo vs OT + tiempo no productivo ---
+  const MJ=+CFG.metaJustificado||0.95,RF=+CFG.refrigerio||0;$('tarM').textContent=Math.round(MJ*100)+'%';
+  const inP=x=>x.f>=ini&&x.f<=fin,K=(f,n)=>f.toDateString()+'|'+n,hoT=new Map(),hiT=new Map(),tip=new Map();
+  ROWS.filter(r=>r._f>=ini&&r._f<=fin).forEach(r=>r._tr.forEach(x=>hoT.set(K(r._f,x),(hoT.get(K(r._f,x))||0)+r._hhw)));
+  IND.filter(inP).forEach(x=>{hiT.set(K(x.f,x.nom),(hiT.get(K(x.f,x.nom))||0)+x.h);tip.set(x.tipo||'SIN TIPO',(tip.get(x.tipo||'SIN TIPO')||0)+x.h)});
+  const pt=new Map(),fal=[];TAREO.filter(inP).forEach(t=>{const k=K(t.f,t.nom),rf=t.h>=6?Math.min(RF,t.h):0,o=Math.min(hoT.get(k)||0,t.h-rf),i2=Math.min(hiT.get(k)||0,t.h-rf-o),sj=Math.max(0,t.h-rf-o-i2);
+    const e=pt.get(t.nom)||{t:0,o:0,i:0,r:0,s:0,d:0};e.t+=t.h;e.o+=o;e.i+=i2;e.r+=rf;e.s+=sj;if(sj>1){e.d++;fal.push({f:t.f,nom:t.nom,t:t.h,o,i:i2,s:sj})}pt.set(t.nom,e)});
+  const S=k=>[...pt.values()].reduce((a,e)=>a+e[k],0),sT=S('t'),sO=S('o'),sI=S('i'),sR=S('r'),sS=S('s'),jus=sT?(sT-sS)/sT:null,uti=sT-sR>0?sO/(sT-sR):null;
+  const cl=x=>x==null?'':x>=MJ?'ok':x>=MJ-0.1?'warn':'bad',r1=x=>(Math.round(x*10)/10).toLocaleString('es-PE'),kt=(t,v,sub,c)=>'<div class="k '+(c||'')+'"><small>'+t+'</small><b>'+v+'</b><span>'+sub+'</span></div>';
+  $('kTar').innerHTML=TAREO.length?kt('Tiempo justificado',pct(jus),'Meta ≥ '+Math.round(MJ*100)+'%',cl(jus))+kt('Horas sin justificar',r1(sS),fal.length+' días para revisar',sS>0?'warn':'ok')+kt('Utilización de mano de obra',pct(uti),'HH en OT ÷ (tareo − refrigerio) · normal 40–60%',uti==null?'':uti>=0.4?'ok':'warn')+kt('HH tareadas',r1(sT),'OT '+r1(sO)+' · no productivo '+r1(sI)+' · refrigerio '+r1(sR)):'<p class="empty">Aún no hay tareo cargado. Pega el tareo diario en la hoja TAREO (FECHA, TRABAJADOR, HORAS).</p>';
+  const PT=[...pt].sort((a,b)=>b[1].s/b[1].t-a[1].s/a[1].t),w=(v,t)=>(t?v/t*100:0).toFixed(1)+'%';
+  $('tarB').innerHTML=PT.length?PT.map(([n,e])=>'<div class="sr"><div class="t"><span>'+esc(n)+'</span><span>'+r1(e.t)+' h'+(e.s>0?' · <b style="color:var(--bad)">'+r1(e.s)+' h sin justificar</b>':'')+'</span></div><div class="stk"><i style="width:'+w(e.o,e.t)+';background:var(--teal)" title="OT"></i><i style="width:'+w(e.i,e.t)+';background:#8fa3b8" title="No productivo"></i><i style="width:'+w(e.r,e.t)+';background:#d9dee5" title="Refrigerio"></i><i style="width:'+w(e.s,e.t)+';background:var(--bad)" title="Sin justificar"></i></div></div>').join(''):'<p class="empty">Sin tareo en este periodo.</p>';
+  $('tarT').innerHTML=PT.length?'<table class="tbl"><tr><th>Trabajador</th><th class="n">Tareo</th><th class="n">OT</th><th class="n">No prod.</th><th class="n">Sin just.</th><th class="n">Justif.</th><th class="n">Utiliz.</th></tr>'+PT.map(([n,e])=>{const j2=e.t?(e.t-e.s)/e.t:0,u2=e.t-e.r>0?e.o/(e.t-e.r):0;return '<tr><td>'+esc(n)+'</td><td class="n">'+r1(e.t)+'</td><td class="n">'+r1(e.o)+'</td><td class="n">'+r1(e.i)+'</td><td class="n'+(e.s>0?' bad':'')+'">'+r1(e.s)+'</td><td class="n '+cl(j2)+'">'+pct(j2)+'</td><td class="n">'+pct(u2)+'</td></tr>'}).join('')+'</table>':'';
+  $('tarI').innerHTML=bars([...tip].sort((a,b)=>b[1]-a[1]),v=>r1(v)+' h');
+  fal.sort((a,b)=>b.f-a.f||b.s-a.s);
+  $('tarF').innerHTML=fal.length?'<table class="tbl"><tr><th>Fecha</th><th>Trabajador</th><th class="n">Tareo</th><th class="n">OT</th><th class="n">No prod.</th><th class="n">Sin just.</th></tr>'+fal.slice(0,40).map(x=>'<tr><td>'+x.f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(x.nom)+'</td><td class="n">'+r1(x.t)+'</td><td class="n">'+r1(x.o)+'</td><td class="n">'+r1(x.i)+'</td><td class="n bad">'+r1(x.s)+' h</td></tr>').join('')+'</table>'+(fal.length>40?'<p class="empty">Se muestran los 40 más recientes de '+fal.length+'.</p>':''):'<p class="empty">Todo el tareo del periodo está justificado.</p>';
   LAST=rows;ots();
 }
 let LAST=[];

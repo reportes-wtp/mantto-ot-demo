@@ -93,7 +93,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .bli b{display:block}.bli small{color:var(--mut)}
 .sync{font-weight:600}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
-.dlg.on{display:flex}
+.dlg.on{display:flex}#idlg .g div{padding:0;background:none;border-radius:0;max-width:none}#idlg .g{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}#idlg h2{margin-bottom:6px}
 .dlg div{background:var(--card);border-radius:12px;padding:20px;max-width:380px}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 .clas{margin:0;padding:8px 10px;border-radius:8px;font-size:13px;line-height:1.35;border-left:4px solid var(--line);background:rgba(127,127,127,.08)}.clas b{display:block;font-size:14px}.clas.f{border-color:#c0392b}.clas.d{border-color:#d68910}.clas.p{border-color:#2e86c1}.clas.n{border-color:#1e8449}
@@ -104,7 +104,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v1.9</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.0</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -113,6 +113,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="blb" id="avo" hidden style="background:light-dark(#fdecec,#3a1414);border-color:light-dark(#f2b8b8,#6e2626)"><span id="avoT"></span><button class="btn" type="button" id="avoX">Quitar</button></div>
     <div class="blb" id="blb" hidden><span id="blbT"></span><button class="btn" type="button" id="blbB">Ver</button></div>
     <div class="blb" id="blo" hidden style="background:light-dark(#e7f4ee,#12301f);border-color:light-dark(#9fd3b5,#2c6a45)"><span id="bloT"></span><button class="btn" type="button" id="bloX">Quitar</button></div>
+    <button class="btn" type="button" id="indB" style="width:100%;margin-bottom:14px">⏱ Registrar tiempo no productivo (traslado, espera, sin intervención…)</button>
     <h2>Datos de la OT</h2>
     <div class="g">
       <div class="full"><label for="trabajo">Trabajo realizado <b>*</b></label><input type="text" id="trabajo" list="l_trabajo" placeholder="ENGRASE GENERAL AL EQUIPO"></div>
@@ -213,6 +214,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 </div></div>
 <div class="dlg" id="adlg"><div style="max-height:80vh;overflow:auto"><h2 style="margin-top:0">Avisos de falla del pre-uso</h2><p class="hint">Fallas reportadas por los operadores. Toca una para crear su OT con el equipo, la falla y la foto ya cargados. Al guardar la OT, el aviso se actualiza solo.</p><div id="all"></div><div class="row"><button class="btn" id="adNo" type="button">Cerrar</button></div></div></div>
 <div class="dlg" id="bdlg"><div style="max-height:80vh;overflow:auto"><h2 style="margin-top:0">Backlog pendiente</h2><p class="hint">Toca uno para crear su OT con los datos ya llenos. Al guardar esa OT, el backlog queda cerrado.</p><div id="bll"></div><div class="row"><button class="btn" id="bdNo" type="button">Cerrar</button></div></div></div>
+<div class="dlg" id="idlg"><div style="max-height:85vh;overflow:auto;width:100%"><h2 style="margin-top:0">Tiempo no productivo</h2><p class="hint">Para el tiempo del turno que no fue trabajo en una OT. El refrigerio no se registra: se descuenta solo.</p>
+  <label for="iTr">Trabajador</label><select id="iTr" style="margin-bottom:10px"></select>
+  <label for="iTi">Tipo</label><select id="iTi" style="margin-bottom:10px"></select>
+  <label for="iFe">Fecha</label><input type="date" id="iFe" style="margin-bottom:10px">
+  <div class="g"><div><label for="iHi">Desde</label><input type="time" id="iHi"></div><div><label for="iHf">Hasta</label><input type="time" id="iHf"></div></div>
+  <label for="iOb" style="margin-top:10px">Detalle (opcional)</label><input type="text" id="iOb" placeholder="EJ. ESPERA DE FILTRO DE ALMACÉN">
+  <p class="hint" id="iMsg" style="margin:10px 0 0"></p>
+  <div class="row"><button class="btn" id="iNo" type="button">Cerrar</button><button class="btn pri" id="iSi" type="button">Guardar</button></div></div></div>
 <div class="dlg" id="dlg"><div><p style="margin-top:0">¿Empezar una OT nueva? Se borran los datos, firmas y fotos actuales.</p><div class="row"><button class="btn" id="dNo" type="button">Cancelar</button><button class="btn pri" id="dSi" type="button">Sí, nueva OT</button></div></div></div>
 <datalist id="l_trabajo"></datalist><datalist id="l_equipo"></datalist><datalist id="l_bien"></datalist><datalist id="l_frente"></datalist><datalist id="l_sup"></datalist><datalist id="l_cod"></datalist><datalist id="l_comp"></datalist><datalist id="l_mat"></datalist><datalist id="l_trabs"></datalist>
 <script>
@@ -520,6 +529,20 @@ async function flush(){
   if(q.length>left.length)msg('✓ '+(q.length-left.length)+' OT pendiente(s) guardada(s) en Excel.'+(left.length?' Faltan '+left.length+'.':''));
 }
 addEventListener('online',flush);
+// --- tiempo no productivo (indirectas) ---
+const TIND=()=>CFG.tiposIndirectos||['TRASLADO','CHARLA / ATS / PERMISOS','ESPERA DE REPUESTO','ESPERA DE EQUIPO','SIN INTERVENCIÓN (DISPONIBLE)','CAPACITACIÓN','ORDEN Y LIMPIEZA'];
+$('iTr').innerHTML=(CFG.tecnicos||[]).map(t=>'<option value="'+esc(U(t[0]))+'">'+esc(U(t[0])+(t[1]?' – '+U(t[1]):''))+'</option>').join('');
+$('iTi').innerHTML=TIND().map(t=>'<option>'+esc(t)+'</option>').join('');
+function indHoy(n){const f=$('iFe').value;let h=0;try{JSON.parse(store.get('ot_ind')||'[]').forEach(r=>{if(r.fecha===f&&r.trabajador===n)h+=+r.horas||0})}catch(e){}return h}
+function indInfo(){const n=$('iTr').value;$('iMsg').textContent=n?'Ya registrado hoy para '+n+': '+(Math.round(indHoy(n)*10)/10)+' h de tiempo no productivo.':''}
+$('indB').onclick=()=>{$('iFe').value=today();$('iHi').value=$('iHf').value='';$('iOb').value='';const t=TR&&TR.find(Boolean);if(t)$('iTr').value=NM(t);indInfo();$('idlg').classList.add('on')};
+$('iNo').onclick=()=>$('idlg').classList.remove('on');$('iTr').onchange=indInfo;
+$('iSi').onclick=async()=>{const hi=$('iHi').value,hf=$('iHf').value;if(!hi||!hf){$('iMsg').textContent='Pon la hora de inicio y de fin.';return}
+  const[a,b]=[hi,hf].map(x=>{const[h,m]=x.split(':');return +h*60+ +m});let d=b-a;if(d<=0)d+=1440;const hrs=Math.round(d/60*100)/100;if(hrs>12){$('iMsg').textContent='Revisa las horas: salen más de 12 h.';return}
+  const rec={accion:'indirecto',id:'IND-'+Date.now().toString(36).toUpperCase(),registro:new Date().toISOString(),fecha:$('iFe').value,trabajador:$('iTr').value,tipo:$('iTi').value,hora_inicio:hi,hora_fin:hf,horas:hrs,detalle:U($('iOb').value)};
+  const L=JSON.parse(store.get('ot_ind')||'[]');L.push(rec);store.set('ot_ind',JSON.stringify(L));
+  let ok=true;if(SHEET_URL){ok=await send(rec);if(!ok)queue(rec)}
+  $('iMsg').textContent='✓ Guardado: '+rec.tipo+' · '+hrs+' h'+(SHEET_URL&&!ok?' (sin señal: se enviará solo)':'')+'.';$('iHi').value=$('iHf').value='';$('iOb').value='';setTimeout(indInfo,1500)};
 function bajar(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf.blob),a=document.createElement('a');a.href=u;a.download=lastPdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function canShare(b,n){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([b],n,{type:'application/pdf'})]}))}catch(e){return false}}
 $('again').onclick=bajar;
