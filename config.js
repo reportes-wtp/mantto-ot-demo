@@ -21,6 +21,8 @@ window.CFG = {
   preuso: { url: '', clave: '' },
 
   // --- Para los KPIs ---
+  horasTurno: 11,                      // horas de tareo por turno de cada trabajador (demo)
+  metaCobertura: 0.85,                 // meta de HH en OT / HH tareadas
   horasDia: 10,                        // horas programadas por día de cada equipo (para DM y MTBF)
   metaDM: 0.85,                        // meta de disponibilidad mecánica
   tarifaHH: 35,                        // costo de 1 hora hombre (para el costo de mano de obra)
