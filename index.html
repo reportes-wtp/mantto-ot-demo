@@ -93,7 +93,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .bli b{display:block}.bli small{color:var(--mut)}
 .sync{font-weight:600}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
-.dlg.on{display:flex}#idlg .g div{padding:0;background:none;border-radius:0;max-width:none}#idlg .g{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}#idlg h2{margin-bottom:6px}
+.dlg.on{display:flex}#tdlg .tg div,#idlg .g div{padding:0;background:none;border-radius:0;max-width:none}#idlg .g,#tdlg .tg{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.tl{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;margin-bottom:6px;font-size:13px;background:rgba(127,127,127,.08);border-left:4px solid var(--line)}.tl b{white-space:nowrap;font-variant-numeric:tabular-nums}.tl span{flex:1}.tl.ot{border-color:#1f6f8b}.tl.np{border-color:#8fa3b8}.tl.rf{border-color:#c9d1db}.tl.gap{border-color:#c0392b;background:light-dark(#fdecec,#3a1414)}.tl.x{border-color:#d68910;background:light-dark(#fff4e0,#3a2a10)}.tl .btn{min-height:32px;padding:4px 8px;font-size:12px}.tot{font-weight:700;margin:8px 0 0}#tLin .tl{padding:7px 8px;border-radius:8px;max-width:none;background:rgba(127,127,127,.08)}#tLin .tl.gap{background:light-dark(#fdecec,#3a1414);flex-wrap:wrap}#tLin .tl.x{background:light-dark(#fff4e0,#3a2a10)}#tLin .tl.gap .btn{flex:1}#idlg h2{margin-bottom:6px}
 .dlg div{background:var(--card);border-radius:12px;padding:20px;max-width:380px}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 .clas{margin:0;padding:8px 10px;border-radius:8px;font-size:13px;line-height:1.35;border-left:4px solid var(--line);background:rgba(127,127,127,.08)}.clas b{display:block;font-size:14px}.clas.f{border-color:#c0392b}.clas.d{border-color:#d68910}.clas.p{border-color:#2e86c1}.clas.n{border-color:#1e8449}
@@ -104,7 +104,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.0</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.1</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -113,7 +113,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="blb" id="avo" hidden style="background:light-dark(#fdecec,#3a1414);border-color:light-dark(#f2b8b8,#6e2626)"><span id="avoT"></span><button class="btn" type="button" id="avoX">Quitar</button></div>
     <div class="blb" id="blb" hidden><span id="blbT"></span><button class="btn" type="button" id="blbB">Ver</button></div>
     <div class="blb" id="blo" hidden style="background:light-dark(#e7f4ee,#12301f);border-color:light-dark(#9fd3b5,#2c6a45)"><span id="bloT"></span><button class="btn" type="button" id="bloX">Quitar</button></div>
-    <button class="btn" type="button" id="indB" style="width:100%;margin-bottom:14px">⏱ Registrar tiempo no productivo (traslado, espera, sin intervención…)</button>
+    <div class="blb" id="tub" hidden style="background:light-dark(#fdecec,#3a1414);border-color:light-dark(#f2b8b8,#6e2626)"><span id="tubT"></span><button class="btn" type="button" id="tubB">Cerrar turno</button></div>
+    <div class="row" style="gap:8px;margin-bottom:14px"><button class="btn" type="button" id="indB" style="flex:1">⏱ Tiempo no productivo</button><button class="btn" type="button" id="tcB" style="flex:1">🕔 Cerrar mi turno</button></div>
     <h2>Datos de la OT</h2>
     <div class="g">
       <div class="full"><label for="trabajo">Trabajo realizado <b>*</b></label><input type="text" id="trabajo" list="l_trabajo" placeholder="ENGRASE GENERAL AL EQUIPO"></div>
@@ -222,6 +223,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <label for="iOb" style="margin-top:10px">Detalle (opcional)</label><input type="text" id="iOb" placeholder="EJ. ESPERA DE FILTRO DE ALMACÉN">
   <p class="hint" id="iMsg" style="margin:10px 0 0"></p>
   <div class="row"><button class="btn" id="iNo" type="button">Cerrar</button><button class="btn pri" id="iSi" type="button">Guardar</button></div></div></div>
+<div class="dlg" id="tdlg"><div style="max-height:88vh;overflow:auto;width:100%"><h2 style="margin-top:0">Cerrar mi turno</h2><p class="hint">Todas las horas del turno deben quedar registradas: OT, tiempo no productivo o refrigerio. Mientras falten horas no se puede cerrar, y no se pueden generar OT nuevas.</p>
+  <div class="g tg"><div><label for="tTr">Trabajador</label><select id="tTr"></select></div><div><label for="tFe">Fecha del turno</label><input type="date" id="tFe"></div><div><label for="tHi">Inicio del turno</label><input type="time" id="tHi"></div><div><label for="tHs">Horas del turno</label><select id="tHs"></select></div></div>
+  <div id="tLin" style="margin-top:12px"></div><p class="hint" id="tMsg" style="margin:10px 0 0"></p>
+  <div class="row"><button class="btn" id="tNo" type="button">Volver</button><button class="btn pri" id="tSi" type="button" disabled>Cerrar turno</button></div></div></div>
 <div class="dlg" id="dlg"><div><p style="margin-top:0">¿Empezar una OT nueva? Se borran los datos, firmas y fotos actuales.</p><div class="row"><button class="btn" id="dNo" type="button">Cancelar</button><button class="btn pri" id="dSi" type="button">Sí, nueva OT</button></div></div></div>
 <datalist id="l_trabajo"></datalist><datalist id="l_equipo"></datalist><datalist id="l_bien"></datalist><datalist id="l_frente"></datalist><datalist id="l_sup"></datalist><datalist id="l_cod"></datalist><datalist id="l_comp"></datalist><datalist id="l_mat"></datalist><datalist id="l_trabs"></datalist>
 <script>
@@ -470,6 +475,7 @@ function check(){
 }
 $('gen').onclick=async()=>{
   if(busy||!check())return;
+  {const pe=turnosPend((TR||[]).filter(Boolean).map(NM));if(pe.length){const x=pe[0];msg('⛔ '+x.nom+' tiene el turno del '+fmtF(x.fecha)+' sin cerrar. Ciérralo primero (botón 🕔 Cerrar mi turno).',true);tuUpd();return}}
   if(!window.jspdf){msg('No cargó el generador de PDF. Revisa tu conexión y recarga la página.',true);return}
   busy=true;upd();$('pbar').style.display='block';const bar=$('pbar').firstElementChild;
   const name=fname();
@@ -542,7 +548,35 @@ $('iSi').onclick=async()=>{const hi=$('iHi').value,hf=$('iHf').value;if(!hi||!hf
   const rec={accion:'indirecto',id:'IND-'+Date.now().toString(36).toUpperCase(),registro:new Date().toISOString(),fecha:$('iFe').value,trabajador:$('iTr').value,tipo:$('iTi').value,hora_inicio:hi,hora_fin:hf,horas:hrs,detalle:U($('iOb').value)};
   const L=JSON.parse(store.get('ot_ind')||'[]');L.push(rec);store.set('ot_ind',JSON.stringify(L));
   let ok=true;if(SHEET_URL){ok=await send(rec);if(!ok)queue(rec)}
-  $('iMsg').textContent='✓ Guardado: '+rec.tipo+' · '+hrs+' h'+(SHEET_URL&&!ok?' (sin señal: se enviará solo)':'')+'.';$('iHi').value=$('iHf').value='';$('iOb').value='';setTimeout(indInfo,1500)};
+  $('iMsg').textContent='✓ Guardado: '+rec.tipo+' · '+hrs+' h'+(SHEET_URL&&!ok?' (sin señal: se enviará solo)':'')+'.';$('iHi').value=$('iHf').value='';$('iOb').value='';setTimeout(indInfo,1500);
+  if(volverTurno){volverTurno=false;setTimeout(()=>{$('idlg').classList.remove('on');tAbrir()},700)}else tuUpd()};
+// --- cierre de turno ---
+let volverTurno=false;const TURNOS=()=>CFG.turnos||[10,12],fmtF=f=>f.split('-').reverse().slice(0,2).join('/'),J=k=>{try{return JSON.parse(store.get(k)||'[]')}catch(e){return[]}};
+const mins=(f,h)=>{const[y,m,d]=f.split('-').map(Number),[H,M]=(h||'00:00').split(':').map(Number);return Date.UTC(y,m-1,d,H,M)/6e4},hhmm=t=>{const d=new Date(t*6e4);return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')};
+function actividades(nom){const L=[];J('ot_db').forEach(r=>{if(!String(r.trabajadores||'').split(',').some(x=>NM(x)===nom)||!r.hora_inicio||!r.hora_final)return;const a=mins(r.fecha_inicio,r.hora_inicio);let b=mins(r.fecha_termino||r.fecha_inicio,r.hora_final);if(b<=a)b+=1440;L.push({a,b,c:'ot',t:'OT · '+(r.trabajo||'')+' '+(r.bien||'')})});
+  J('ot_ind').forEach(r=>{if(r.trabajador!==nom||!r.hora_inicio)return;const a=mins(r.fecha,r.hora_inicio);let b=mins(r.fecha,r.hora_fin);if(b<=a)b+=1440;L.push({a,b,c:'np',t:r.tipo+(r.detalle?' · '+r.detalle:''),dt:r.detalle,tp:r.tipo})});return L}
+function cerrados(){return J('ot_turnos')}
+function turnosPend(noms){const hoy=today(),out=[];noms.forEach(n=>{const fs=new Set();actividades(n).forEach(x=>{const d=new Date(x.a*6e4).toISOString().slice(0,10);if(d<hoy)fs.add(d)});[...fs].sort().forEach(f=>{if(!cerrados().some(c=>c.trabajador===n&&c.fecha===f))out.push({nom:n,fecha:f})})});return out}
+function tuUpd(){const noms=(CFG.tecnicos||[]).map(t=>U(t[0])),pe=turnosPend(noms);$('tub').hidden=!pe.length;if(pe.length){$('tubT').textContent='⛔ Turnos sin cerrar: '+pe.slice(0,3).map(x=>x.nom.split(' ')[0]+' ('+fmtF(x.fecha)+')').join(', ')+(pe.length>3?' y '+(pe.length-3)+' más':'')+'. No podrán generar OT hasta cerrarlos.';$('tubB').onclick=()=>tAbrir(pe[0].nom,pe[0].fecha)}}
+$('tTr').innerHTML=$('iTr').innerHTML;$('tHs').innerHTML=TURNOS().map(h=>'<option value="'+h+'">'+h+' h</option>').join('');
+function tAbrir(nom,fecha){if(nom)$('tTr').value=nom;else if(!$('tTr').dataset.set){const t=TR&&TR.find(Boolean);if(t)$('tTr').value=NM(t)}$('tTr').dataset.set=1;if(fecha)$('tFe').value=fecha;else if(!$('tFe').value)$('tFe').value=today();if(!$('tHi').value)$('tHi').value=CFG.inicioTurno||'07:00';tPintar();$('tdlg').classList.add('on')}
+function tPintar(){const n=$('tTr').value,f=$('tFe').value,HS=+$('tHs').value;if(!n||!f||!$('tHi').value)return;const A=mins(f,$('tHi').value),B=A+HS*60,RF=(+CFG.refrigerio||0)*60;
+  let L=actividades(n).filter(x=>x.b>A&&x.a<B).map(x=>({...x,a:Math.max(x.a,A),b:Math.min(x.b,B)}));
+  if(RF){const r0=mins(f,CFG.horaRefrigerio||'12:00')+(mins(f,CFG.horaRefrigerio||'12:00')<A?1440:0);if(r0>=A&&r0+RF<=B)L.push({a:r0,b:r0+RF,c:'rf',t:'Refrigerio'})}
+  L.sort((x,y)=>x.a-y.a);const out=[];let cur=A,cruce=0,sin=0,largo=0;
+  L.forEach(x=>{if(x.a>cur+4){out.push({a:cur,b:x.a,c:'gap'});sin+=x.a-cur}else if(x.a<cur-1){cruce++;x.c='x';x.t='⚠ SE CRUZA · '+x.t}if(x.c==='np'&&/SIN INTERV/.test(x.tp||'')&&x.b-x.a>60&&!x.dt)largo++;out.push(x);cur=Math.max(cur,x.b)});
+  if(B>cur+4){out.push({a:cur,b:B,c:'gap'});sin+=B-cur}
+  const reg=HS*60-sin,done=cerrados().find(c=>c.trabajador===n&&c.fecha===f);
+  $('tLin').innerHTML=out.map((x,i)=>'<div class="tl '+x.c+'"><b>'+hhmm(x.a)+'–'+hhmm(x.b)+'</b><span>'+(x.c==='gap'?'❓ SIN REGISTRAR ('+(Math.round((x.b-x.a)/6)/10)+' h)':esc(x.t))+'</span>'+(x.c==='gap'?'<i style="flex-basis:100%;height:0"></i><button class="btn" type="button" data-g="ot" data-i="'+i+'">Era una OT</button><button class="btn" type="button" data-g="np" data-i="'+i+'">No productivo</button>':'')+'</div>').join('')+'<p class="tot">Registrado: '+(Math.round(reg/6)/10)+' de '+HS+' h</p>';
+  $('tLin').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const x=out[+b.dataset.i];$('tdlg').classList.remove('on');
+    if(b.dataset.g==='np'){$('indB').onclick();$('iTr').value=n;$('iFe').value=new Date(x.a*6e4).toISOString().slice(0,10);$('iHi').value=hhmm(x.a);$('iHf').value=hhmm(x.b);indInfo();volverTurno=true}
+    else{const o=TOPT().find(t=>NM(t)===n)||n;$('trab').value=o;trabRender(true);$('fini').value=new Date(x.a*6e4).toISOString().slice(0,10);$('ffin').value=new Date(x.b*6e4).toISOString().slice(0,10);$('hini').value=hhmm(x.a);$('hfin').value=hhmm(x.b);['fini','hini','ffin','hfin'].forEach(k=>$(k).dispatchEvent(new Event('change',{bubbles:true})));saveDraft();msg('Completa la OT de '+hhmm(x.a)+' a '+hhmm(x.b)+' y genérala. Luego vuelve a 🕔 Cerrar mi turno.');$('trabajo').focus()}});
+  const ok=sin<5&&!cruce&&!largo;$('tSi').disabled=!ok||!!done;
+  $('tMsg').textContent=done?'✓ Turno cerrado el '+new Date(done.registro).toLocaleString('es-PE'):cruce?'Hay '+cruce+' registro(s) que se cruzan en horario. Corrígelos para poder cerrar.':largo?'"Sin intervención" de más de 1 h necesita detalle (ej. disponible en taller esperando orden).':sin>=5?'Faltan '+(Math.round(sin/6)/10)+' h por registrar.':'Todo registrado. Ya puedes cerrar el turno.'}
+['tTr','tFe','tHi','tHs'].forEach(k=>$(k).addEventListener('change',tPintar));$('tcB').onclick=()=>tAbrir();$('tNo').onclick=()=>$('tdlg').classList.remove('on');
+$('tSi').onclick=async()=>{const rec={accion:'turno',id:'TUR-'+$('tTr').value.replace(/\W+/g,'').slice(0,8)+'-'+$('tFe').value,registro:new Date().toISOString(),fecha:$('tFe').value,trabajador:$('tTr').value,inicio:$('tHi').value,horas_turno:+$('tHs').value};
+  const L=cerrados().filter(c=>c.id!==rec.id);L.push(rec);store.set('ot_turnos',JSON.stringify(L));if(SHEET_URL&&!(await send(rec)))queue(rec);tPintar();tuUpd()};
+setTimeout(tuUpd,300);
 function bajar(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf.blob),a=document.createElement('a');a.href=u;a.download=lastPdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function canShare(b,n){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([b],n,{type:'application/pdf'})]}))}catch(e){return false}}
 $('again').onclick=bajar;

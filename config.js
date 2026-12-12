@@ -22,6 +22,9 @@ window.CFG = {
 
   // --- Para los KPIs ---
   horasTurno: 10,                      // horas de tareo por turno de cada trabajador (demo)
+  turnos: [10, 12],                    // horas de turno que puede elegir el mecánico al cerrar su turno
+  inicioTurno: '07:00',                // hora de inicio por defecto del turno
+  horaRefrigerio: '12:00',             // hora en que empieza el refrigerio
   refrigerio: 1,                       // horas de refrigerio por turno (se descuentan solas del tareo)
   metaJustificado: 0.95,               // meta: (OT + tiempo no productivo + refrigerio) / tareo
   tiposIndirectos: ['TRASLADO', 'CHARLA / ATS / PERMISOS', 'ESPERA DE REPUESTO', 'ESPERA DE EQUIPO', 'SIN INTERVENCIÓN (DISPONIBLE)', 'CAPACITACIÓN', 'ORDEN Y LIMPIEZA'],
