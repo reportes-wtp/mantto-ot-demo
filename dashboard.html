@@ -95,6 +95,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="card"><h2>¿En qué se fue el tareo de cada trabajador?</h2><div class="leg"><i style="background:var(--teal)"></i>OT <i style="background:#8fa3b8"></i>No productivo <i style="background:#d9dee5"></i>Refrigerio <i style="background:var(--bad)"></i>Sin justificar</div><div id="tarB"></div></div>
     <div class="card"><h2>Detalle por trabajador</h2><div id="tarT"></div></div>
     <div class="card"><h2>Tiempo no productivo por tipo</h2><div id="tarI"></div></div>
+    <div class="card"><h2>Turnos sin cerrar</h2><div id="tarC"></div></div>
     <div class="card"><h2>Días con horas sin justificar (revisar con el supervisor)</h2><div id="tarF"></div></div>
     <div class="card"><h2>Cómo se lee</h2><div class="crit"><p><b>Tareo</b> = OT + tiempo no productivo (traslado, esperas, charla, sin intervención…) + refrigerio + <b style="color:var(--bad)">sin justificar</b>.</p><p><b>Tiempo justificado</b> = (OT + no productivo + refrigerio) ÷ tareo. Debe estar cerca de 100 %. Lo que falta son horas que nadie sabe en qué se usaron: ahí está el trabajo sin reportar. Meta ≥ <span id="tarM"></span>.</p><p><b>Utilización de mano de obra</b> = horas en OT ÷ (tareo − refrigerio). En la industria es normal entre 40 % y 60 %. No mide al mecánico: muestra cuánto tiempo se pierde en traslados y esperas, para mejorar la planificación.</p></div></div></div></section>
   <section data-sec="ots" hidden><div class="card"><input id="q" type="search" placeholder="Buscar por equipo, trabajo, tipo o sistema" style="width:100%;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:15px;background:var(--bg);color:var(--ink);margin-bottom:8px"><div id="ult"></div></div></section>
@@ -123,7 +124,7 @@ const hDM=r=>cls(r)==='NO AFECTA DM'?0:num(r.horas_parada);
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const MES=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SET','OCT','NOV','DIC'];
 const ymTxt=k=>{const[a,m]=k.split('-');return MES[+m-1]+' '+a};
-let ROWS=[],EQS=[],MATS=[],PROG=[],TAREO=[],IND=[],demo=false;const TAR=+CFG.tarifaHH||0,VEN=CFG.ventanaPM||[-3,7];const MON=CFG.moneda||'S/';
+let ROWS=[],EQS=[],MATS=[],PROG=[],TAREO=[],IND=[],TUR=new Set(),demo=false;const TAR=+CFG.tarifaHH||0,VEN=CFG.ventanaPM||[-3,7];const MON=CFG.moneda||'S/';
 const money=v=>MON+' '+Math.round(v).toLocaleString('es-PE');
 const precio=(m,p)=>{const c=(CFG.materiales||[]).find(x=>(p&&U(x[2])===U(p))||U(x[0])===U(m));return c?+c[3]||0:0};
 
@@ -153,18 +154,21 @@ function ejemplo(){const eqs=equipos(),out=[],sis=Object.keys(CFG.sistemas||{MOT
         let rest=Math.max(0,t-o-RF);const add=(tp,h)=>{h=Math.round(Math.min(h,rest)*2)/2;if(h>0){II.push({f,nom:x,tipo:tp,h});rest-=h}};
         add(TI[1]||'CHARLA / ATS / PERMISOS',0.5);add(TI[0]||'TRASLADO',1+Math.round(rnd()*2)/2);if(rnd()<0.3)add(TI[2]||'ESPERA DE REPUESTO',0.5+Math.round(rnd()*3)/2);
         const gap=rnd()<0.18?1+Math.round(rnd()*6)/2:0;add(TI[4]||TI[3]||'SIN INTERVENCIÓN',Math.max(0,rest-gap))})}
-    window._tareoDemo=TT;window._indDemo=II}
+    window._tareoDemo=TT;window._indDemo=II;const lim=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()-6);const hoyD=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate());window._turDemo=TT.filter(t=>!(t.f>=lim&&t.f<hoyD&&rnd()<0.12)).map(t=>t.f.toDateString()+'|'+t.nom).concat([...dh.keys()].filter(k=>{const d=new Date(k.split('|')[0]);return d.getDay()===0||d<lim}))}
   return out}
 async function cargar(){
   let rows=[];EQS=equipos();
   if(BK==='demo'||!URL_){try{rows=JSON.parse(localStorage.getItem('ot_db')||'[]')}catch(e){}
     if(rows.length<20){demo=true;rows=rows.concat(ejemplo())}}
-  else{try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();rows=(j&&j.rows)||[];window._mats=(j&&j.mats)||[];window._prog=(j&&j.prog)||[];window._tareo=(j&&j.tareo)||[];window._ind=(j&&j.indirectos)||[];localStorage.setItem('ot_dash_tareo',JSON.stringify(window._tareo));localStorage.setItem('ot_dash_ind',JSON.stringify(window._ind));localStorage.setItem('ot_dash_cache',JSON.stringify(rows));localStorage.setItem('ot_dash_mats',JSON.stringify(window._mats));localStorage.setItem('ot_dash_prog',JSON.stringify(window._prog))}
-    catch(e){try{rows=JSON.parse(localStorage.getItem('ot_dash_cache')||'[]');window._mats=JSON.parse(localStorage.getItem('ot_dash_mats')||'[]');window._prog=JSON.parse(localStorage.getItem('ot_dash_prog')||'[]');window._tareo=JSON.parse(localStorage.getItem('ot_dash_tareo')||'[]');window._ind=JSON.parse(localStorage.getItem('ot_dash_ind')||'[]')}catch(_){}$('note').hidden=false;$('note').textContent='Sin conexión: se muestran los últimos datos descargados.'}}
+  else{try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();rows=(j&&j.rows)||[];window._mats=(j&&j.mats)||[];window._prog=(j&&j.prog)||[];window._tareo=(j&&j.tareo)||[];window._ind=(j&&j.indirectos)||[];window._tur=(j&&j.turnos)||[];localStorage.setItem('ot_dash_tur',JSON.stringify(window._tur));localStorage.setItem('ot_dash_tareo',JSON.stringify(window._tareo));localStorage.setItem('ot_dash_ind',JSON.stringify(window._ind));localStorage.setItem('ot_dash_cache',JSON.stringify(rows));localStorage.setItem('ot_dash_mats',JSON.stringify(window._mats));localStorage.setItem('ot_dash_prog',JSON.stringify(window._prog))}
+    catch(e){try{rows=JSON.parse(localStorage.getItem('ot_dash_cache')||'[]');window._mats=JSON.parse(localStorage.getItem('ot_dash_mats')||'[]');window._prog=JSON.parse(localStorage.getItem('ot_dash_prog')||'[]');window._tareo=JSON.parse(localStorage.getItem('ot_dash_tareo')||'[]');window._ind=JSON.parse(localStorage.getItem('ot_dash_ind')||'[]');window._tur=JSON.parse(localStorage.getItem('ot_dash_tur')||'[]')}catch(_){}$('note').hidden=false;$('note').textContent='Sin conexión: se muestran los últimos datos descargados.'}}
   ROWS=rows.map(norm).map(r=>({...r,_f:fecha(r.fecha_inicio)})).filter(r=>r._f);
   // tareo: hoja TAREO (FECHA, TRABAJADOR o CODIGO, HORAS). En demo se arma de ejemplo.
   const TEC=CFG.tecnicos||[],nomDe=x=>{const u=U(x).split(' – ')[0].trim(),t=TEC.find(t=>U(t[0])===u||U(t[2])===u);return t?U(t[0]):u};
   TAREO=[];IND=[];if(demo||BK==='demo'||!URL_){TAREO=window._tareoDemo||[];IND=(window._indDemo||[]).slice();try{JSON.parse(localStorage.getItem('ot_ind')||'[]').forEach(o=>{const f=fecha(o.fecha);if(f)IND.push({f,nom:nomDe(o.trabajador),tipo:U(o.tipo),h:num(o.horas)})})}catch(e){}}
+  TUR=new Set();const tk=(f,n)=>f.toDateString()+'|'+n;
+  if(demo||BK==='demo'||!URL_){(window._turDemo||[]).forEach(k=>TUR.add(k));try{JSON.parse(localStorage.getItem('ot_turnos')||'[]').forEach(o=>{const f=fecha(o.fecha);if(f)TUR.add(tk(f,nomDe(o.trabajador)))})}catch(e){}}
+  else(window._tur||[]).forEach(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const f=fecha(g('FECHA'));if(f)TUR.add(tk(f,nomDe(g('TRABAJADOR'))))});
   if(!(demo||BK==='demo'||!URL_))(window._ind||[]).forEach(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const f=fecha(g('FECHA'));const n=nomDe(g('TRABAJADOR'));if(f&&n)IND.push({f,nom:n,tipo:U(g('TIPO')),h:num(g('HORAS'))})});
   else(window._tareo||[]).forEach(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};const f=fecha(g('FECHA'));const n=nomDe(g('TRABAJADOR')||g('CODIGO')||g('NOMBRE'));if(f&&n)TAREO.push({f,nom:n,h:num(g('HORAS'))})});
   ROWS.forEach(r=>{const L=String(r.trabajadores||'').split(/,|\n/).map(nomDe).filter(Boolean);r._tr=L;r._hhw=L.length?num(r.horas_hombre)/L.length:0});
@@ -288,6 +292,11 @@ function pintar(){
   $('tarB').innerHTML=PT.length?PT.map(([n,e])=>'<div class="sr"><div class="t"><span>'+esc(n)+'</span><span>'+r1(e.t)+' h'+(e.s>0?' · <b style="color:var(--bad)">'+r1(e.s)+' h sin justificar</b>':'')+'</span></div><div class="stk"><i style="width:'+w(e.o,e.t)+';background:var(--teal)" title="OT"></i><i style="width:'+w(e.i,e.t)+';background:#8fa3b8" title="No productivo"></i><i style="width:'+w(e.r,e.t)+';background:#d9dee5" title="Refrigerio"></i><i style="width:'+w(e.s,e.t)+';background:var(--bad)" title="Sin justificar"></i></div></div>').join(''):'<p class="empty">Sin tareo en este periodo.</p>';
   $('tarT').innerHTML=PT.length?'<table class="tbl"><tr><th>Trabajador</th><th class="n">Tareo</th><th class="n">OT</th><th class="n">No prod.</th><th class="n">Sin just.</th><th class="n">Justif.</th><th class="n">Utiliz.</th></tr>'+PT.map(([n,e])=>{const j2=e.t?(e.t-e.s)/e.t:0,u2=e.t-e.r>0?e.o/(e.t-e.r):0;return '<tr><td>'+esc(n)+'</td><td class="n">'+r1(e.t)+'</td><td class="n">'+r1(e.o)+'</td><td class="n">'+r1(e.i)+'</td><td class="n'+(e.s>0?' bad':'')+'">'+r1(e.s)+'</td><td class="n '+cl(j2)+'">'+pct(j2)+'</td><td class="n">'+pct(u2)+'</td></tr>'}).join('')+'</table>':'';
   $('tarI').innerHTML=bars([...tip].sort((a,b)=>b[1]-a[1]),v=>r1(v)+' h');
+  const hoy0=new Date();hoy0.setHours(0,0,0,0);const act=new Map();
+  ROWS.filter(r=>r._f>=ini&&r._f<=fin&&r._f<hoy0).forEach(r=>r._tr.forEach(x=>{const k=K(r._f,x);act.set(k,(act.get(k)||0)+r._hhw)}));IND.filter(x=>inP(x)&&x.f<hoy0).forEach(x=>{const k=K(x.f,x.nom);act.set(k,(act.get(k)||0)+x.h)});
+  const sc=[...act].filter(([k])=>!TUR.has(k)).map(([k,h])=>{const[d,n]=k.split('|');return{f:new Date(d),nom:n,h}}).sort((a,b)=>b.f-a.f);
+  $('kTar').innerHTML+=TAREO.length||act.size?kt('Turnos sin cerrar',sc.length,sc.length?'no pueden generar OT hasta cerrarlos':'todos los turnos cerrados',sc.length?'bad':'ok'):'';
+  $('tarC').innerHTML=sc.length?'<table class="tbl"><tr><th>Fecha</th><th>Trabajador</th><th class="n">Horas registradas</th></tr>'+sc.slice(0,40).map(x=>'<tr><td>'+x.f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(x.nom)+'</td><td class="n">'+r1(x.h)+' h</td></tr>').join('')+'</table>':'<p class="empty">Todos los turnos del periodo están cerrados.</p>';
   fal.sort((a,b)=>b.f-a.f||b.s-a.s);
   $('tarF').innerHTML=fal.length?'<table class="tbl"><tr><th>Fecha</th><th>Trabajador</th><th class="n">Tareo</th><th class="n">OT</th><th class="n">No prod.</th><th class="n">Sin just.</th></tr>'+fal.slice(0,40).map(x=>'<tr><td>'+x.f.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'})+'</td><td>'+esc(x.nom)+'</td><td class="n">'+r1(x.t)+'</td><td class="n">'+r1(x.o)+'</td><td class="n">'+r1(x.i)+'</td><td class="n bad">'+r1(x.s)+' h</td></tr>').join('')+'</table>'+(fal.length>40?'<p class="empty">Se muestran los 40 más recientes de '+fal.length+'.</p>':''):'<p class="empty">Todo el tareo del periodo está justificado.</p>';
   LAST=rows;ots();

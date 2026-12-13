@@ -1,0 +1,223 @@
+/**
+ * MANTTO · OT — BASE DE DATOS (Google Sheets + Drive)
+ * ------------------------------------------------------------
+ * 1. Crear un Google Sheets nuevo (ej. "BASE OT").
+ * 2. Archivo → Configuración → Zona horaria: (GMT-05:00) Lima.
+ * 3. Extensiones → Apps Script → pegar este código → Guardar.
+ * 4. Ejecutar una vez la función CONFIGURAR (botón ▶): crea las hojas, pide permisos
+ *    y programa el correo diario de las 7:00.
+ * 5. Implementar → Nueva implementación → Tipo "Aplicación web"
+ *      Ejecutar como: Yo   ·   Quién tiene acceso: Cualquier persona
+ * 6. Copiar la URL que termina en /exec y pegarla en config.js:
+ *      backend: { tipo: 'google', url: 'https://script.google.com/macros/s/.../exec' }
+ *
+ * Hojas que se crean solas:
+ *   OT, MATERIALES       → las llena la app
+ *   MASTER               → pegar los equipos (EQUIPO, CODIGO, PLACA, SERIE, MARCA, MODELO)
+ *   PROGRAMA             → pegar el programa de preventivos (CODIGO, EQUIPO, PM, FECHA)
+ *   INDIRECTOS           → tiempo no productivo (lo llena la app)
+ *   TURNOS               → turnos cerrados por cada trabajador (lo llena la app)
+ *   TAREO                → pegar el tareo diario de RR.HH. (FECHA, TRABAJADOR, HORAS)
+ * Los PDF se guardan en la carpeta de Drive "OT_PDF".
+ */
+const CARPETA_PDF = 'OT_PDF';
+const CARPETA_ID = '';                 // ID de una carpeta de Drive para los PDF (vacío = crea OT_PDF)
+const OT_CORRELATIVO = true;           // N° de OT correlativo si la app lo deja vacío
+const CORREO_SUPERVISOR = '';          // correo(s) del resumen diario, separados por coma (vacío = sin correo)
+const HORA_RESUMEN = 7;                // hora del correo diario
+const REFRIGERIO_H = 1;                // horas de refrigerio por turno (se descuentan del tareo)
+const APP_URL = '';                    // link de la app (va en el correo)
+
+const COLS_OT = [
+  ['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['N° OT', 'ot'], ['TRABAJO REALIZADO', 'trabajo'],
+  ['ESTADO OT', 'estado'], ['EQUIPO', 'equipo'], ['CODIGO EQUIPO', 'bien'], ['TIPO MANTTO', 'tipo'],
+  ['FRENTE', 'frente'], ['HOROMETRO/KM', 'horometro'], ['UNIDAD', 'unidad'],
+  ['FECHA INICIO', 'fecha_inicio'], ['HORA INICIO', 'hora_inicio'], ['FECHA TERMINO', 'fecha_termino'],
+  ['HORA FINAL', 'hora_final'], ['DURACION (H)', 'duracion_h'], ['FALLA', 'falla'], ['CAUSA', 'causa'],
+  ['DESCRIPCION', 'descripcion'], ['TRABAJADORES', 'trabajadores'], ['N° TRABAJADORES', 'n_trabajadores'],
+  ['SUPERVISOR', 'supervisor'], ['OBSERVACIONES', 'observaciones'],
+  ['ESTADO EQUIPO', 'estado_equipo'], ['COD. MECANICO', 'cod_mecanico'], ['TURNO', 'turno'],
+  ['PROGRAMADO / NO PROG.', 'evento'], ['PARO EN HORAS DE OPERACION', 'afecta_operacion'], ['CLASIFICACION KPI', 'clasif_kpi'],
+  ['SISTEMA', 'sistema'], ['COMPONENTE', 'componente'], ['MODO DE FALLA', 'modo_falla'], ['CAUSA RAIZ', 'causa_raiz'],
+  ['INICIO PARADA', 'inicio_parada'], ['FIN PARADA', 'fin_parada'], ['HORAS PARADA', 'horas_parada'],
+  ['HORAS HOMBRE', 'horas_hombre'], ['GENERA BACKLOG', 'backlog'], ['DESCRIPCION BACKLOG', 'backlog_desc'], ['HH ESTIMADAS BACKLOG', 'backlog_hh'],
+  ['PRIORIDAD', 'prioridad'], ['ORIGEN BACKLOG', 'origen_backlog'], ['AVISO PRE-USO', 'aviso_preuso'], ['PM PROGRAMADO', 'pm_id'],
+  ['MATERIALES', 'materiales'], ['COSTO MATERIALES', 'costo_materiales'],
+  ['N° FOTOS', 'n_fotos'], ['ARCHIVO', 'archivo'], ['PDF', 'pdf_link']
+];
+const I_PDF = COLS_OT.findIndex(c => c[1] === 'pdf_link') + 1;
+const COLS_REP = ['ID', 'N° OT', 'CODIGO EQUIPO', 'EQUIPO', 'FECHA', 'MATERIAL', 'UNIDAD', 'CANTIDAD', 'N° PARTE', 'PRECIO UNIT.', 'COSTO'];
+const COLS_MASTER = ['EQUIPO', 'CODIGO', 'PLACA', 'SERIE', 'MARCA', 'MODELO'];
+const COLS_PROG = ['CODIGO', 'EQUIPO', 'PM', 'FECHA'];
+const COLS_IND = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['TRABAJADOR', 'trabajador'], ['TIPO', 'tipo'],
+  ['HORA INICIO', 'hora_inicio'], ['HORA FIN', 'hora_fin'], ['HORAS', 'horas'], ['DETALLE', 'detalle']];
+const COLS_TUR = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['TRABAJADOR', 'trabajador'], ['INICIO', 'inicio'], ['HORAS TURNO', 'horas_turno']];
+const COLS_TAREO = ['FECHA', 'TRABAJADOR', 'HORAS'];
+// columnas que se guardan como texto (para que Sheets no las convierta en fecha u hora)
+const TEXTO = ['fecha_inicio', 'hora_inicio', 'fecha_termino', 'hora_final', 'fecha', 'hora_fin', 'inicio'];
+
+function CONFIGURAR() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  hoja_(ss, 'OT', COLS_OT.map(c => c[0])); hoja_(ss, 'MATERIALES', COLS_REP); hoja_(ss, 'MASTER', COLS_MASTER); hoja_(ss, 'PROGRAMA', COLS_PROG);
+  hoja_(ss, 'INDIRECTOS', COLS_IND.map(c => c[0])); hoja_(ss, 'TURNOS', COLS_TUR.map(c => c[0])); hoja_(ss, 'TAREO', COLS_TAREO);
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'RESUMEN_DIARIO').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('RESUMEN_DIARIO').timeBased().everyDays(1).atHour(HORA_RESUMEN).create();
+  DriveApp.getRootFolder(); MailApp.getRemainingDailyQuota();
+}
+
+function doGet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  hoja_(ss, 'OT', COLS_OT.map(c => c[0]));
+  return ContentService.createTextOutput('OK - Base de OT activa');
+}
+
+function doPost(e) {
+  const d = JSON.parse(e.postData.contents || '{}');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (d.accion === 'master') return json_({ ok: true, rows: leer_(hoja_(ss, 'MASTER', COLS_MASTER)) });
+  if (d.accion === 'datos') return json_({
+    ok: true, rows: leer_(hoja_(ss, 'OT', COLS_OT.map(c => c[0])), 5000), mats: leer_(hoja_(ss, 'MATERIALES', COLS_REP), 20000),
+    prog: leer_(hoja_(ss, 'PROGRAMA', COLS_PROG), 20000), indirectos: leer_(hoja_(ss, 'INDIRECTOS', COLS_IND.map(c => c[0])), 20000),
+    turnos: leer_(hoja_(ss, 'TURNOS', COLS_TUR.map(c => c[0])), 10000), tareo: leer_(hoja_(ss, 'TAREO', COLS_TAREO), 20000)
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (d.accion === 'indirecto') { guardar_(hoja_(ss, 'INDIRECTOS', COLS_IND.map(c => c[0])), COLS_IND, d); return json_({ ok: true }); }
+    if (d.accion === 'turno') { guardar_(hoja_(ss, 'TURNOS', COLS_TUR.map(c => c[0])), COLS_TUR, d); return json_({ ok: true }); }
+
+    // --- OT ---
+    const shOt = hoja_(ss, 'OT', COLS_OT.map(c => c[0])), shRep = hoja_(ss, 'MATERIALES', COLS_REP);
+    if (d.pdf) {
+      const blob = Utilities.newBlob(Utilities.base64Decode(d.pdf), 'application/pdf', d.archivo || (d.id + '.pdf'));
+      d.pdf_link = carpeta_().createFile(blob).getUrl();
+    }
+    delete d.pdf;
+    if (OT_CORRELATIVO && !String(d.ot || '').trim()) d.ot = numero_(ss, d.id);
+    cabecera_(shOt, COLS_OT);
+    const fila = buscar_(shOt, d.id);
+    if (fila && !d.pdf_link) d.pdf_link = shOt.getRange(fila, I_PDF).getValue();
+    guardar_(shOt, COLS_OT, d);
+    const ids = shRep.getLastRow() > 1 ? shRep.getRange(2, 1, shRep.getLastRow() - 1, 1).getValues() : [];
+    for (let i = ids.length - 1; i >= 0; i--) if (ids[i][0] === d.id) shRep.deleteRow(i + 2);
+    (d.repuestos || []).forEach(r => shRep.appendRow([
+      d.id, d.ot || '', d.bien || '', d.equipo || '', d.fecha_inicio || '',
+      r.descripcion || '', r.unidad || '', Number(r.cantidad) || 0, r.n_parte || '', Number(r.precio) || 0, Number(r.costo) || 0
+    ]));
+    return json_({ ok: true, ot: d.ot });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Inserta o actualiza (por ID) una fila; fechas y horas quedan como texto
+function guardar_(sh, cols, d) {
+  const fila = buscar_(sh, d.id);
+  const valores = cols.map(c => {
+    const v = d[c[1]];
+    if (c[1] === 'registro') return new Date(v || Date.now());
+    if (v === null || v === undefined) return '';
+    return TEXTO.includes(c[1]) && v !== '' ? "'" + v : v;
+  });
+  if (fila) sh.getRange(fila, 1, 1, valores.length).setValues([valores]);
+  else sh.appendRow(valores);
+}
+
+// ===================== RESUMEN DIARIO (7:00) =====================
+// Turnos sin cerrar y horas sin justificar del día anterior, por trabajador.
+function RESUMEN_DIARIO() {
+  if (!CORREO_SUPERVISOR) return;
+  const r = resumen_(ayer_());
+  if (!r.filas.length) return;
+  MailApp.sendEmail({ to: CORREO_SUPERVISOR, subject: 'Tareo y OT del ' + r.fecha + ': ' + r.titulo, htmlBody: r.html });
+}
+
+function ayer_() { const d = new Date(); d.setDate(d.getDate() - 1); return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+
+function resumen_(fecha) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), F = v => (String(v).match(/\d{4}-\d{2}-\d{2}/) || [''])[0], N = v => String(v || '').split(' – ')[0].toUpperCase().trim();
+  const p = {}, P = n => p[n] = p[n] || { ot: 0, ind: 0, tur: false, tareo: null };
+  leer_(hoja_(ss, 'OT', COLS_OT.map(c => c[0])), 5000).forEach(o => {
+    if (F(o['FECHA INICIO']) !== fecha) return;
+    const L = String(o['TRABAJADORES'] || '').split(',').map(N).filter(String), hh = Number(o['HORAS HOMBRE']) || 0;
+    L.forEach(n => P(n).ot += L.length ? hh / L.length : 0);
+  });
+  leer_(hoja_(ss, 'INDIRECTOS', COLS_IND.map(c => c[0])), 20000).forEach(o => { if (F(o['FECHA']) === fecha) P(N(o['TRABAJADOR'])).ind += Number(o['HORAS']) || 0; });
+  leer_(hoja_(ss, 'TURNOS', COLS_TUR.map(c => c[0])), 10000).forEach(o => { if (F(o['FECHA']) === fecha) P(N(o['TRABAJADOR'])).tur = true; });
+  leer_(hoja_(ss, 'TAREO', COLS_TAREO), 20000).forEach(o => { if (F(o['FECHA']) === fecha) { const x = P(N(o['TRABAJADOR'])); x.tareo = (x.tareo || 0) + (Number(o['HORAS']) || 0); } });
+  const r1 = x => Math.round(x * 10) / 10, filas = [];
+  let sinCerrar = 0, horasSJ = 0;
+  Object.keys(p).sort().forEach(n => {
+    const x = p[n], act = x.ot + x.ind > 0, rf = x.tareo >= 6 ? REFRIGERIO_H : 0, sj = x.tareo == null ? null : Math.max(0, x.tareo - rf - x.ot - x.ind);
+    const alerta = (act && !x.tur) || (sj != null && sj > 1);
+    if (act && !x.tur) sinCerrar++;
+    if (sj > 1) horasSJ += sj;
+    if (alerta) filas.push([n, x.tareo == null ? '—' : r1(x.tareo), r1(x.ot), r1(x.ind), sj == null ? '—' : r1(sj), x.tur ? 'Cerrado' : (act ? 'SIN CERRAR' : '—')]);
+  });
+  const fe = fecha.split('-').reverse().join('/'), titulo = sinCerrar + ' turno(s) sin cerrar · ' + r1(horasSJ) + ' h sin justificar';
+  const td = 'style="border:1px solid #ccc;padding:4px 8px"';
+  const html = '<p>Resumen del <b>' + fe + '</b>: ' + titulo + '.</p><table style="border-collapse:collapse;font-family:Arial;font-size:13px"><tr>' +
+    ['Trabajador', 'Tareo', 'En OT', 'No productivo', 'Sin justificar', 'Turno'].map(h => '<th ' + td + ' bgcolor="#1d3f6e"><font color="#fff">' + h + '</font></th>').join('') + '</tr>' +
+    filas.map(f => '<tr>' + f.map((v, i) => '<td ' + td + (i === 4 && v !== '—' && v > 1 || i === 5 && v === 'SIN CERRAR' ? ' bgcolor="#fdecec"' : '') + '>' + v + '</td>').join('') + '</tr>').join('') +
+    '</table><p>Revisa con cada trabajador y que complete su turno en la app' + (APP_URL ? ': <a href="' + APP_URL + '">' + APP_URL + '</a>' : '') + '.</p>';
+  return { fecha: fe, titulo, filas, html };
+}
+
+// ===================== utilidades =====================
+function leer_(sh, max) {
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const desde = max && n > max ? n - max + 2 : 2;
+  const cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const tz = Session.getScriptTimeZone();
+  return sh.getRange(desde, 1, sh.getLastRow() - desde + 1, cab.length).getValues().map(r => {
+    const o = {};
+    cab.forEach((c, i) => { const v = r[i]; o[c] = v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd HH:mm') : v; });
+    return o;
+  });
+}
+
+function hoja_(ss, nombre, cab) {
+  let sh = ss.getSheetByName(nombre);
+  if (!sh) {
+    sh = ss.insertSheet(nombre);
+    sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#1d3f6e').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function cabecera_(sh, cols) {
+  if (sh.getLastColumn() >= cols.length) return;
+  const n = sh.getLastColumn();
+  if (sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
+  sh.getRange(1, n + 1, 1, cols.length - n).setValues([cols.slice(n).map(c => c[0])]).setFontWeight('bold').setBackground('#1d3f6e').setFontColor('#ffffff');
+}
+
+function numero_(ss, id) {
+  const pr = PropertiesService.getScriptProperties();
+  if (id && pr.getProperty('N_' + id)) return Number(pr.getProperty('N_' + id));
+  const sh = hoja_(ss, 'OT', COLS_OT.map(c => c[0]));
+  let max = Number(pr.getProperty('OT_N') || 0);
+  if (sh.getLastRow() > 1) sh.getRange(2, 3, sh.getLastRow() - 1, 1).getValues().forEach(r => { const v = Number(r[0]); if (isFinite(v) && v > max && v < 1e6) max = v; });
+  const n = max + 1;
+  pr.setProperty('OT_N', String(n));
+  if (id) pr.setProperty('N_' + id, String(n));
+  return n;
+}
+
+function buscar_(sh, id) {
+  if (!id || sh.getLastRow() < 2) return 0;
+  const f = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(String(id)).matchEntireCell(true).findNext();
+  return f ? f.getRow() : 0;
+}
+
+function carpeta_() {
+  if (CARPETA_ID) return DriveApp.getFolderById(CARPETA_ID);
+  const it = DriveApp.getFoldersByName(CARPETA_PDF);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA_PDF);
+}
+
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

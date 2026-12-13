@@ -104,7 +104,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.3</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.4</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -506,7 +506,7 @@ $('gen').onclick=async()=>{
     const base='PDF listo: '+name+' ('+mb+' MB)'+(bad?' · '+bad+' foto(s) no se pudieron leer ('+(window._fotoErr||'?')+')':'');
     if(BK==='demo'||!SHEET_URL){const rec=record(v,photos.length,name);const db=localDB().filter(x=>x.id!==rec.id);db.push(rec);store.set('ot_db',JSON.stringify(db));blPU(rec,v);origen=null;avCerrar(rec,v);setTimeout(blUpd,100);msg(base+(BK==='demo'?' · Modo demo: guardada en este celular (ver 📊 KPIs).':' · Falta configurar la base de datos en config.js.'),!!bad)}
     else{msg(base+' · Guardando en Excel…');
-      const rec=record(v,photos.length,name);let pdf='';
+      const rec=record(v,photos.length,name);try{const L=J('ot_loc').filter(x=>x.id!==rec.id);L.push({id:rec.id,trabajadores:rec.trabajadores,fecha_inicio:rec.fecha_inicio,hora_inicio:rec.hora_inicio,fecha_termino:rec.fecha_termino,hora_final:rec.hora_final,trabajo:rec.trabajo,bien:rec.bien});store.set('ot_loc',JSON.stringify(L.slice(-300)))}catch(e){}let pdf='';
       if(blob.size<25*1048576)pdf=await b64(blob);
       const ok=await send({...rec,pdf});
       if(ok)blPU(rec,v);origen=null;if(ok)avCerrar(rec,v);setTimeout(blUpd,100);
@@ -560,9 +560,17 @@ $('iSi').onclick=async()=>{const hi=$('iHi').value,hf=$('iHf').value;if(!hi||!hf
 // --- cierre de turno ---
 let volverTurno=false;const TURNOS=()=>CFG.turnos||[10,12],fmtF=f=>f.split('-').reverse().slice(0,2).join('/'),J=k=>{try{return JSON.parse(store.get(k)||'[]')}catch(e){return[]}};
 const mins=(f,h)=>{const[y,m,d]=f.split('-').map(Number),[H,M]=(h||'00:00').split(':').map(Number);return Date.UTC(y,m-1,d,H,M)/6e4},hhmm=t=>{const d=new Date(t*6e4);return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')};
-function actividades(nom){const L=[];J('ot_db').forEach(r=>{if(!String(r.trabajadores||'').split(',').some(x=>NM(x)===nom)||!r.hora_inicio||!r.hora_final)return;const a=mins(r.fecha_inicio,r.hora_inicio);let b=mins(r.fecha_termino||r.fecha_inicio,r.hora_final);if(b<=a)b+=1440;L.push({a,b,c:'ot',t:'OT · '+(r.trabajo||'')+' '+(r.bien||'')})});
-  J('ot_ind').forEach(r=>{if(r.trabajador!==nom||!r.hora_inicio)return;const a=mins(r.fecha,r.hora_inicio);let b=mins(r.fecha,r.hora_fin);if(b<=a)b+=1440;L.push({a,b,c:'np',t:r.tipo+(r.detalle?' · '+r.detalle:''),dt:r.detalle,tp:r.tipo})});return L}
-function cerrados(){return J('ot_turnos')}
+// datos de la base (modo google): OT, tiempo no productivo y turnos de todos los celulares
+const G_=(o,k)=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''},FD=v=>(String(v||'').match(/\d{4}-\d{2}-\d{2}/)||[''])[0],HM=v=>{const m=String(v||'').match(/(\d{1,2}):(\d{2})(?!.*\d:\d)/);return m?m[1].padStart(2,'0')+':'+m[2]:''};
+function srvTareo(j){try{store.set('ot_ind_srv',JSON.stringify((j.indirectos||[]).map(o=>({id:G_(o,'ID'),fecha:FD(G_(o,'FECHA')),trabajador:U(G_(o,'TRABAJADOR')),tipo:U(G_(o,'TIPO')),hora_inicio:HM(G_(o,'HORA INICIO')),hora_fin:HM(G_(o,'HORA FIN')),horas:+G_(o,'HORAS')||0,detalle:G_(o,'DETALLE')}))));
+  store.set('ot_tur_srv',JSON.stringify((j.turnos||[]).map(o=>({id:G_(o,'ID'),fecha:FD(G_(o,'FECHA')),trabajador:U(G_(o,'TRABAJADOR')),registro:G_(o,'FECHA REGISTRO')}))))}catch(e){}}
+async function refrescarSrv(){if(BK==='demo'||!SHEET_URL||!navigator.onLine)return;try{const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();if(j&&j.ok){store.set('ot_dash_cache',JSON.stringify(j.rows||[]));srvTareo(j)}}catch(e){}}
+function otsTodas(){const m=new Map();J('ot_dash_cache').forEach(o=>{const id=G_(o,'ID');if(id)m.set(id,{id,trabajadores:G_(o,'TRABAJADORES'),fecha_inicio:FD(G_(o,'FECHA INICIO')),hora_inicio:HM(G_(o,'HORA INICIO')),fecha_termino:FD(G_(o,'FECHA TERMINO')),hora_final:HM(G_(o,'HORA FINAL')),trabajo:G_(o,'TRABAJO REALIZADO'),bien:G_(o,'CODIGO EQUIPO')})});
+  J('ot_db').concat(J('ot_loc')).forEach(r=>m.set(r.id,r));return[...m.values()]}
+const uniq=L=>{const m=new Map();L.forEach(r=>m.set(r.id||Math.random(),r));return[...m.values()]};
+function actividades(nom){const L=[];otsTodas().forEach(r=>{if(!String(r.trabajadores||'').split(',').some(x=>NM(x)===nom)||!r.hora_inicio||!r.hora_final)return;const a=mins(r.fecha_inicio,r.hora_inicio);let b=mins(r.fecha_termino||r.fecha_inicio,r.hora_final);if(b<=a)b+=1440;L.push({a,b,c:'ot',t:'OT · '+(r.trabajo||'')+' '+(r.bien||'')})});
+  uniq(J('ot_ind_srv').concat(J('ot_ind'))).forEach(r=>{if(r.trabajador!==nom||!r.hora_inicio)return;const a=mins(r.fecha,r.hora_inicio);let b=mins(r.fecha,r.hora_fin);if(b<=a)b+=1440;L.push({a,b,c:'np',t:r.tipo+(r.detalle?' · '+r.detalle:''),dt:r.detalle,tp:r.tipo})});return L}
+function cerrados(){return uniq(J('ot_tur_srv').concat(J('ot_turnos')))}
 function turnosPend(noms){const hoy=today(),out=[];noms.forEach(n=>{const fs=new Set();actividades(n).forEach(x=>{const d=new Date(x.a*6e4).toISOString().slice(0,10);if(d<hoy)fs.add(d)});[...fs].sort().forEach(f=>{if(!cerrados().some(c=>c.trabajador===n&&c.fecha===f))out.push({nom:n,fecha:f})})});return out}
 function tuUpd(){const yo=store.get('ot_yo')||'',pe=yo?turnosPend([yo]):[];$('tub').hidden=!pe.length;if(pe.length){$('tubT').textContent='⛔ Tienes '+(pe.length>1?pe.length+' turnos sin cerrar ('+pe.map(x=>fmtF(x.fecha)).join(', ')+')':'el turno del '+fmtF(pe[0].fecha)+' sin cerrar')+'. No puedes generar OT hasta cerrarlo.';$('tubB').onclick=()=>tAbrir(pe[0].nom,pe[0].fecha)}}
 $('tTr').innerHTML=$('iTr').innerHTML;$('yo').innerHTML+=$('iTr').innerHTML;$('yo').value=store.get('ot_yo')||'';$('yo').onchange=()=>{store.set('ot_yo',$('yo').value);$('tTr').dataset.set='';tuUpd()};$('tHs').innerHTML=TURNOS().map(h=>'<option value="'+h+'">'+h+' h</option>').join('');
@@ -580,10 +588,10 @@ function tPintar(){const n=$('tTr').value,f=$('tFe').value,HS=+$('tHs').value;if
     else{const o=TOPT().find(t=>NM(t)===n)||n;$('trab').value=o;trabRender(true);$('fini').value=new Date(x.a*6e4).toISOString().slice(0,10);$('ffin').value=new Date(x.b*6e4).toISOString().slice(0,10);$('hini').value=hhmm(x.a);$('hfin').value=hhmm(x.b);['fini','hini','ffin','hfin'].forEach(k=>$(k).dispatchEvent(new Event('change',{bubbles:true})));saveDraft();msg('Completa la OT de '+hhmm(x.a)+' a '+hhmm(x.b)+' y genérala. Luego vuelve a 🕔 Cerrar mi turno.');$('trabajo').focus()}});
   const ok=sin<5&&!cruce&&!largo;$('tSi').disabled=!ok||!!done;
   $('tMsg').textContent=done?'✓ Turno cerrado el '+new Date(done.registro).toLocaleString('es-PE'):cruce?'Hay '+cruce+' registro(s) que se cruzan en horario. Corrígelos para poder cerrar.':largo?'"Sin intervención" de más de 1 h necesita detalle (ej. disponible en taller esperando orden).':sin>=5?'Faltan '+(Math.round(sin/6)/10)+' h por registrar.':'Todo registrado. Ya puedes cerrar el turno.'}
-['tTr','tFe','tHi','tHs'].forEach(k=>$(k).addEventListener('change',tPintar));$('tcB').onclick=()=>tAbrir();$('tNo').onclick=()=>$('tdlg').classList.remove('on');
+['tTr','tFe','tHi','tHs'].forEach(k=>$(k).addEventListener('change',tPintar));$('tcB').onclick=async()=>{tAbrir();await refrescarSrv();tPintar();tuUpd()};$('tNo').onclick=()=>$('tdlg').classList.remove('on');
 $('tSi').onclick=async()=>{const rec={accion:'turno',id:'TUR-'+$('tTr').value.replace(/\W+/g,'').slice(0,8)+'-'+$('tFe').value,registro:new Date().toISOString(),fecha:$('tFe').value,trabajador:$('tTr').value,inicio:$('tHi').value,horas_turno:+$('tHs').value};
   const L=cerrados().filter(c=>c.id!==rec.id);L.push(rec);store.set('ot_turnos',JSON.stringify(L));if(SHEET_URL&&!(await send(rec)))queue(rec);tPintar();tuUpd()};
-setTimeout(tuUpd,300);
+setTimeout(tuUpd,300);refrescarSrv().then(tuUpd);
 function bajar(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf.blob),a=document.createElement('a');a.href=u;a.download=lastPdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function canShare(b,n){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([b],n,{type:'application/pdf'})]}))}catch(e){return false}}
 $('again').onclick=bajar;
@@ -621,7 +629,7 @@ async function syncMaster(){if(BK==='demo'||!SHEET_URL||!navigator.onLine)return
 const fl=CFG.firmas||['TRABAJADOR','SUPERVISOR / CAPATAZ'];$('fl1').textContent=fl[0];$('fl2').textContent=fl[1];
 // ---------- backlog pendiente -> OT ----------
 async function blRows(){let rows=localDB();
-  if(BK!=='demo'&&SHEET_URL){try{if(navigator.onLine){const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();if(j&&j.ok){store.set('ot_dash_cache',JSON.stringify(j.rows||[]));store.set('ot_dash_mats',JSON.stringify(j.mats||[]));store.set('ot_prog',JSON.stringify(j.prog||[]))}}}catch(e){}
+  if(BK!=='demo'&&SHEET_URL){try{if(navigator.onLine){const r=await fetch(SHEET_URL,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();if(j&&j.ok){store.set('ot_dash_cache',JSON.stringify(j.rows||[]));store.set('ot_dash_mats',JSON.stringify(j.mats||[]));store.set('ot_prog',JSON.stringify(j.prog||[]));srvTareo(j)}}}catch(e){}
     try{rows=JSON.parse(store.get('ot_dash_cache')||'[]').map(o=>{const g=k=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''};return{id:g('ID'),bien:g('CODIGO EQUIPO')||g('N° BIEN'),equipo:g('EQUIPO'),backlog:g('GENERA BACKLOG'),backlog_desc:g('DESCRIPCION BACKLOG'),prioridad:g('PRIORIDAD'),fecha_inicio:g('FECHA INICIO'),trabajo:g('TRABAJO REALIZADO'),frente:g('FRENTE'),origen_backlog:g('ORIGEN BACKLOG')}}).concat(pend())}catch(e){}}
   const usados=new Set(rows.map(r=>r.origen_backlog).filter(Boolean));
   let pu=[];try{pu=(await avAll()).filter(a=>U(a.estado)==='BACKLOG').map(a=>({id:'PU:'+a.id,bien:a.codigo,equipo:a.equipo,backlog:'SI',backlog_desc:a.trabajo||a.desc,prioridad:a.prioridad,fecha_inicio:a.fecha,frente:a.frente||'',fuente:'PRE-USO',hh:a.hh_est,rep:a.repuestos,por:a.por,obs:a.desc}))}catch(e){}
