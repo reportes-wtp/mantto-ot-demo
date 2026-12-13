@@ -104,7 +104,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="brand"><img id="lb" alt="Logo"><img id="lp" alt="" hidden><button class="btn" id="nueva" type="button">Nueva OT</button></div>
   <h1>Orden de trabajo</h1>
   <p id="proy" style="margin:0 0 4px;font-weight:600;color:#fff;opacity:.85;font-size:14px"></p>
-  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.2</small></p>
+  <p>Llena la OT, firma y agrega las fotos. Sale un solo PDF: OT + reporte fotográfico. <small style="opacity:.75">· v2.3</small></p>
 </header>
 <nav class="tabs" role="tablist"><button type="button" role="tab" id="tOt" aria-selected="true">📝 Orden de trabajo</button><button type="button" role="tab" id="tKpi" aria-selected="false">📊 KPIs</button></nav>
 <main>
@@ -134,9 +134,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <h2>Duración de la tarea</h2>
     <div class="g">
       <div><label for="fini">Fecha de inicio <b>*</b></label><input type="date" id="fini"></div>
-      <div><label for="hini">Hora inicial</label><input type="time" id="hini"></div>
+      <div><label for="hini">Hora inicial</label><select id="hini"></select></div>
       <div><label for="ffin">Fecha de término</label><input type="date" id="ffin"></div>
-      <div><label for="hfin">Hora final</label><input type="time" id="hfin"></div>
+      <div><label for="hfin">Hora final</label><select id="hfin"></select></div>
     </div>
   </section>
 
@@ -220,16 +220,22 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <label for="iTr">Trabajador</label><select id="iTr" style="margin-bottom:10px"></select>
   <label for="iTi">Tipo</label><select id="iTi" style="margin-bottom:10px"></select>
   <label for="iFe">Fecha</label><input type="date" id="iFe" style="margin-bottom:10px">
-  <div class="g"><div><label for="iHi">Desde</label><input type="time" id="iHi"></div><div><label for="iHf">Hasta</label><input type="time" id="iHf"></div></div>
+  <div class="g"><div><label for="iHi">Desde</label><select id="iHi"></select></div><div><label for="iHf">Hasta</label><select id="iHf"></select></div></div>
   <label for="iOb" style="margin-top:10px">Detalle (opcional)</label><input type="text" id="iOb" placeholder="EJ. ESPERA DE FILTRO DE ALMACÉN">
   <p class="hint" id="iMsg" style="margin:10px 0 0"></p>
   <div class="row"><button class="btn" id="iNo" type="button">Cerrar</button><button class="btn pri" id="iSi" type="button">Guardar</button></div></div></div>
 <div class="dlg" id="tdlg"><div style="max-height:88vh;overflow:auto;width:100%"><h2 style="margin-top:0">Cerrar mi turno</h2><p class="hint">Todas las horas del turno deben quedar registradas: OT, tiempo no productivo o refrigerio. Mientras falten horas no se puede cerrar, y no se pueden generar OT nuevas.</p>
-  <div class="g tg"><div><label for="tTr">Trabajador</label><select id="tTr"></select></div><div><label for="tFe">Fecha del turno</label><input type="date" id="tFe"></div><div><label for="tHi">Inicio del turno</label><input type="time" id="tHi"></div><div><label for="tHs">Horas del turno</label><select id="tHs"></select></div></div>
+  <div class="g tg"><div><label for="tTr">Trabajador</label><select id="tTr"></select></div><div><label for="tFe">Fecha del turno</label><input type="date" id="tFe"></div><div><label for="tHi">Inicio del turno</label><select id="tHi"></select></div><div><label for="tHs">Horas del turno</label><select id="tHs"></select></div></div>
   <div id="tLin" style="margin-top:12px"></div><p class="hint" id="tMsg" style="margin:10px 0 0"></p>
   <div class="row"><button class="btn" id="tNo" type="button">Volver</button><button class="btn pri" id="tSi" type="button" disabled>Cerrar turno</button></div></div></div>
 <div class="dlg" id="dlg"><div><p style="margin-top:0">¿Empezar una OT nueva? Se borran los datos, firmas y fotos actuales.</p><div class="row"><button class="btn" id="dNo" type="button">Cancelar</button><button class="btn pri" id="dSi" type="button">Sí, nueva OT</button></div></div></div>
 <datalist id="l_trabajo"></datalist><datalist id="l_equipo"></datalist><datalist id="l_bien"></datalist><datalist id="l_frente"></datalist><datalist id="l_sup"></datalist><datalist id="l_cod"></datalist><datalist id="l_comp"></datalist><datalist id="l_mat"></datalist><datalist id="l_trabs"></datalist>
+<script>
+// Horas solo en bloques de 30 min (00:00, 00:30 … 23:30). Cualquier valor que llegue se redondea a la media hora más cercana.
+const r30=v=>{const m=String(v||'').match(/(\d{1,2}):(\d{2})/);if(!m)return '';const t=(Math.round((+m[1]*60+ +m[2])/30)*30)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60?'30':'00')};
+(function(ids){const o='<option value="">--:--</option>'+Array.from({length:48},(_,i)=>'<option>'+String(i>>1).padStart(2,'0')+':'+(i%2?'30':'00')+'</option>').join(''),d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+  ids.forEach(id=>{const e=document.getElementById(id);if(!e)return;e.innerHTML=o;Object.defineProperty(e,'value',{get(){return d.get.call(e)},set(v){d.set.call(e,r30(v))},configurable:true})})})(['hini', 'hfin', 'iHi', 'iHf', 'tHi']);
+</script>
 <script>
 
 {
