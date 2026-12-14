@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Combustible · Despachos</title>
+<meta name="theme-color" content="#4b6f7f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<style>
+/* VOICE: herramienta de campo para el operador de la cisterna
+   IDEA: la hoja de Registro de Combustible convertida en el celular, con stock y ratios
+   COLOUR and TYPE: gris petróleo y rojo; Barlow Condensed + Inter (mismo sistema que la OT y el pre-uso) */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f6,#0f1518);--card:light-dark(#fff,#182126);--ink:light-dark(#18242a,#e8eef0);--mut:light-dark(#5b6b72,#93a4ab);--line:light-dark(#d7dfe2,#2a363c);--teal:#4b6f7f;--hd:light-dark(#2f4a56,#b9ced6);--red:#e8412b;--ok:#1e8449;--warn:#b9770e;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--teal);color:#fff;padding:16px max(5vw,16px) 18px;border-bottom:5px solid var(--red)}
+.top h1{font:700 clamp(28px,6vw,42px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+.top p{margin:4px 0 0;opacity:.85;font-size:15px}
+.brand{display:flex;gap:10px;margin-bottom:10px;align-items:center}
+.brand img{height:32px;background:#fff;border-radius:6px;padding:3px 6px}
+.brand small{margin-left:auto;opacity:.8;font-size:12px}
+.tabs{position:sticky;top:0;z-index:6;display:flex;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:transparent;padding:13px 4px;font:600 14px Inter,system-ui,sans-serif;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--teal);border-bottom-color:var(--teal)}
+main{max-width:900px;margin:0 auto;padding:16px max(4vw,14px) 120px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{font:600 21px/1.2 "Barlow Condensed",sans-serif;margin:0 0 12px;color:var(--hd)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.full{grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+label b{color:var(--red)}
+input,select{width:100%;font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=text]{text-transform:uppercase}
+.bad{border-color:var(--red);box-shadow:0 0 0 2px rgba(232,65,43,.25)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.pick{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ph{display:flex;gap:10px;align-items:center;margin-top:8px}.ph img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.info{border-left:4px solid var(--line);background:rgba(127,127,127,.08);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.45}
+.info.ok{border-color:var(--ok)}.info.warn{border-color:var(--warn);background:light-dark(#fff6e3,#33280f)}.info.bad{border-color:var(--bad);background:light-dark(#fdecec,#3a1414)}
+.info b{font-weight:600}
+.msg{margin:12px 0 0;font-size:14px;min-height:1.2em}.msg.err{color:var(--red);font-weight:600}.msg.ok{color:var(--ok);font-weight:600}
+.big{font:700 44px/1 "Barlow Condensed",sans-serif}.big small{font-size:18px;color:var(--mut);font-weight:600}
+.meter{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:10px 0 4px}.meter i{display:block;height:100%;background:var(--teal)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-top:4px solid var(--teal)}
+.k small{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}.k b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:2px 0}.k span{font-size:12px;color:var(--mut)}
+.k.ok{border-top-color:var(--ok)}.k.warn{border-top-color:var(--warn)}.k.bad{border-top-color:var(--bad)}
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:6px 5px;white-space:nowrap}
+.tbl td{border-bottom:1px solid var(--line);padding:6px 5px;white-space:nowrap}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.c-ok{color:var(--ok);font-weight:700}.c-bad{color:var(--bad);font-weight:700}.c-warn{color:var(--warn);font-weight:700}
+.bars .br{margin-bottom:9px}.bars .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px;gap:8px}
+.bars .tr{position:relative;height:12px;border-radius:6px;background:var(--line);overflow:visible}
+.bars .tr i{position:absolute;left:0;top:0;height:100%;border-radius:6px}
+.bars .tr u{position:absolute;top:-3px;width:3px;height:18px;background:var(--ink);border-radius:2px}
+.leg{font-size:12px;color:var(--mut);margin:-4px 0 10px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}.leg i:first-child{margin-left:0}
+.cols{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--line)}
+.cols i{flex:1;background:var(--teal);border-radius:3px 3px 0 0;min-height:1px}
+.cols+.cx{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:4px}
+.empty{color:var(--mut);font-size:14px}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--line)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt="" src="logo.png"><small id="ver">v1.0</small></div>
+  <h1>Despacho de combustible</h1>
+  <p id="sub"></p>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-v="des" aria-selected="true">⛽ Despacho</button>
+  <button role="tab" data-v="sto" aria-selected="false">🛢 Stock</button>
+  <button role="tab" data-v="rep" aria-selected="false">📄 Reporte</button>
+  <button role="tab" data-v="kpi" aria-selected="false">📊 KPIs</button>
+</nav>
+<main>
+<!-- ======================= DESPACHO ======================= -->
+<section data-s="des">
+  <div class="card">
+    <h2>Nuevo despacho</h2>
+    <div class="g">
+      <div><label for="dFe">Fecha <b>*</b></label><input type="date" id="dFe"></div>
+      <div><label for="dHo">Hora <b>*</b></label><select id="dHo"></select></div>
+      <div><label for="dCi">Cisterna <b>*</b></label><select id="dCi"></select></div>
+      <div><label for="dDe">Despachador <b>*</b></label><select id="dDe"></select></div>
+      <div class="full"><label for="dEq">Equipo (código) <b>*</b></label><input type="text" id="dEq" list="eqList" placeholder="EJ. EX-01" autocomplete="off"><datalist id="eqList"></datalist><p class="hint" id="dEqI"></p></div>
+      <div><label for="dLe">Horómetro / kilometraje <b>*</b></label><input type="number" id="dLe" inputmode="decimal" step="0.1"></div>
+      <div><label for="dGa">Galones despachados <b>*</b></label><input type="number" id="dGa" inputmode="decimal" step="0.1"></div>
+      <div><label for="dOp">Operador del equipo <b>*</b></label><input type="text" id="dOp" placeholder="NOMBRE DEL OPERADOR"></div>
+      <div><label for="dFr">Frente</label><select id="dFr"></select></div>
+      <div class="full"><label>Foto del horómetro / tablero <b>*</b></label>
+        <label class="btn pick" for="dFo">📷 Tomar foto<input type="file" id="dFo" accept="image/*" capture="environment"></label>
+        <div class="ph" id="dPh" hidden><img id="dPi" alt="Foto del horómetro"><span class="hint">Foto lista. Puedes volver a tomarla.</span></div></div>
+      <div class="full"><label for="dOb">Observación</label><input type="text" id="dOb" placeholder="EJ. CAMBIO DE HORÓMETRO, TANQUE CON FUGA…"></div>
+      <div class="full" id="dCalc"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn pri" id="dSave" type="button" style="flex:1">Registrar despacho</button></div>
+    <p class="msg" id="dMsg" role="status"></p>
+  </div>
+  <div class="card"><h2>Despachos de hoy</h2><div id="dHoy"></div></div>
+</section>
+
+<!-- ======================= STOCK ======================= -->
+<section data-s="sto" hidden>
+  <div class="card"><h2>Stock de la cisterna</h2><select id="sCi" style="margin-bottom:12px"></select><div id="sNow"></div></div>
+  <div class="card"><h2>Registrar ingreso (recarga de la cisterna)</h2>
+    <div class="g">
+      <div><label for="iFe">Fecha</label><input type="date" id="iFe"></div>
+      <div><label for="iHo">Hora</label><select id="iHo"></select></div>
+      <div><label for="iGa">Galones recibidos <b>*</b></label><input type="number" id="iGa" inputmode="decimal" step="0.1"></div>
+      <div><label for="iDo">Guía / vale N° <b>*</b></label><input type="text" id="iDo"></div>
+      <div class="full"><label for="iPr">Proveedor / grifo</label><input type="text" id="iPr"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="iSave" type="button">Registrar ingreso</button></div><p class="msg" id="iMsg"></p>
+  </div>
+  <div class="card"><h2>Medición de la cisterna (varillaje)</h2>
+    <p class="hint" style="margin-top:-6px">Mide lo que realmente hay en la cisterna. La app lo compara con el stock teórico y muestra la diferencia.</p>
+    <div class="g" style="margin-top:8px">
+      <div><label for="mFe">Fecha</label><input type="date" id="mFe"></div>
+      <div><label for="mHo">Hora</label><select id="mHo"></select></div>
+      <div><label for="mGa">Galones medidos <b>*</b></label><input type="number" id="mGa" inputmode="decimal" step="0.1"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="mSave" type="button">Registrar medición</button></div><p class="msg" id="mMsg"></p>
+  </div>
+  <div class="card"><h2>Últimos movimientos</h2><div class="tw" id="sMov"></div></div>
+</section>
+
+<!-- ======================= REPORTE ======================= -->
+<section data-s="rep" hidden>
+  <div class="card"><h2>Registro diario de combustible</h2>
+    <div class="g"><div><label for="rFe">Fecha</label><input type="date" id="rFe"></div><div><label for="rCi">Cisterna</label><select id="rCi"></select></div></div>
+    <div id="rRes" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:14px"><input type="checkbox" id="rFotos" checked style="width:auto;min-height:0"> Incluir fotos de horómetros</label></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="rPdf" type="button" style="flex:1">Generar PDF del día</button></div><p class="msg" id="rMsg"></p>
+  </div>
+</section>
+
+<!-- ======================= KPIs ======================= -->
+<section data-s="kpi" hidden>
+  <div class="card"><div class="g">
+    <div><label for="kDe">Desde</label><input type="date" id="kDe"></div><div><label for="kHa">Hasta</label><input type="date" id="kHa"></div>
+    <div><label for="kTi">Equipo</label><select id="kTi"></select></div></div>
+    <p class="hint">El ratio se calcula entre abastecimientos consecutivos del mismo equipo: galones de un abastecimiento ÷ horas (o km) trabajadas desde el anterior.</p></div>
+  <div class="kpis" id="kK"></div>
+  <div class="card"><h2>Ratio real vs esperado · equipos por horas (gal/h)</h2><div class="leg"><i style="background:var(--ok)"></i>Dentro de lo esperado <i style="background:var(--bad)"></i>Consume más <i style="background:var(--ink);width:3px"></i>Esperado</div><div class="bars" id="kBH"></div></div>
+  <div class="card"><h2>Rendimiento real vs esperado · equipos por km (km/gal)</h2><div class="leg"><i style="background:var(--ok)"></i>Rinde lo esperado o más <i style="background:var(--bad)"></i>Rinde menos <i style="background:var(--ink);width:3px"></i>Esperado</div><div class="bars" id="kBK"></div></div>
+  <div class="card"><h2>Detalle por equipo</h2><div class="tw" id="kT"></div></div>
+  <div class="card"><h2>Galones despachados por día</h2><div id="kD"></div></div>
+  <div class="card"><h2>Mediciones de cisterna (varillaje vs stock teórico)</h2><div class="tw" id="kM"></div></div>
+</section>
+</main>
+
+<script>
+// Horas solo en bloques de 30 min (00:00 … 23:30). Cualquier valor se redondea a la media hora más cercana.
+const r30=v=>{const m=String(v||'').match(/(\d{1,2}):(\d{2})/);if(!m)return '';const t=(Math.round((+m[1]*60+ +m[2])/30)*30)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60?'30':'00')};
+(function(ids){const o='<option value="">--:--</option>'+Array.from({length:48},(_,i)=>'<option>'+String(i>>1).padStart(2,'0')+':'+(i%2?'30':'00')+'</option>').join(''),d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+  ids.forEach(id=>{const e=document.getElementById(id);if(!e)return;e.innerHTML=o;Object.defineProperty(e,'value',{get(){return d.get.call(e)},set(v){d.set.call(e,r30(v))},configurable:true})})})(['dHo','iHo','mHo']);
+</script>
+<script>
+const VER='v1.0',CFG=window.CFG||{},$=id=>document.getElementById(id),U=s=>String(s==null?'':s).toUpperCase().trim();
+const BK=(CFG.backend&&CFG.backend.tipo)||'demo',URL_=BK==='demo'?'':(CFG.backend.url||''),DEMO=BK==='demo'||!URL_;
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const J=k=>{try{return JSON.parse(store.get(k)||'[]')}catch(e){return[]}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=()=>iso(new Date());
+const fmtF=f=>f?f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(0,4):'',fmtC=f=>f?f.slice(8,10)+'/'+f.slice(5,7):'';
+const n1=x=>(Math.round((+x||0)*10)/10).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1}),n2=x=>(Math.round((+x||0)*100)/100).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=x=>x==null||!isFinite(x)?'—':(x>0?'+':'')+(Math.round(x*1000)/10).toLocaleString('es-PE')+'%',MON=CFG.moneda||'S/',PRECIO=+CFG.precioGalon||0,TOL=+CFG.toleranciaRatio||0.1;
+const CIS=CFG.cisternas||[],TS=r=>r.fecha+' '+(r.hora||'00:00');
+$('ver').textContent=VER;$('sub').textContent=(CFG.empresa||'')+(CFG.proyecto?' · '+CFG.proyecto:'')+(DEMO?' · MODO DEMO':'');if(CFG.logo)$('logo').src=CFG.logo;else $('logo').hidden=true;
+
+// ---------------- equipos ----------------
+let EQ=new Map();
+function cargarEquipos(){EQ=new Map((CFG.equipos||[]).map(e=>[U(e[0]),{codigo:U(e[0]),equipo:U(e[1]),unidad:U(e[2])==='KM'?'KM':'HR',ratio:+e[3]||0,cap:+e[4]||0}]));
+  if(!DEMO)J('cb_master').forEach(o=>{const c=U(o.CODIGO);if(c)EQ.set(c,{codigo:c,equipo:U(o.EQUIPO),unidad:U(o.UNIDAD)==='KM'?'KM':'HR',ratio:+o['RATIO ESPERADO']||0,cap:+o['CAPACIDAD TANQUE']||0})});
+  $('eqList').innerHTML=[...EQ.values()].map(e=>'<option value="'+e.codigo+'">'+esc(e.equipo)+'</option>').join('');
+  $('kTi').innerHTML='<option value="">TODOS</option>'+[...new Set([...EQ.values()].map(e=>e.equipo))].sort().map(t=>'<option>'+esc(t)+'</option>').join('')+[...EQ.keys()].sort().map(c=>'<option>'+c+'</option>').join('')}
+
+// ---------------- datos (demo / base) ----------------
+// registro: {id,tipo:'D'|'I'|'M',fecha,hora,cisterna,...}
+let SEED=null;
+function seed(){if(SEED)return SEED;let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,out=[],ci=CIS[0]?CIS[0].codigo:'CC-01',hoy=new Date(),D=45;
+  const hs=['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'],ops=['JUAN PÉREZ','MARIO SALAS','ÓSCAR RÍOS','PEDRO QUISPE','HUGO TAPIA','RAÚL VEGA','LUIS CHÁVEZ'],des=CFG.despachadores||['DESPACHADOR'],fr=CFG.frentes||['CAMPO'];
+  const st=[...EQ.values()].map((e,i)=>({e,lv:e.cap*(0.5+rnd()*0.4),lec:e.unidad==='KM'?20000+Math.round(rnd()*60000):1000+Math.round(rnd()*8000),bias:[2,9,14].includes(i)?1.18+rnd()*0.15:0.88+rnd()*0.17,op:ops[i%ops.length],fr:fr[i%fr.length]}));
+  let stock=(CIS[0]&&CIS[0].stockInicial)||1800,id=0;
+  for(let d=D;d>=0;d--){const f=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-d),fe=iso(f);if(f.getDay()===0)continue;let iH=0;const day=[];
+    st.forEach(x=>{const e=x.e;if(rnd()<0.12)return;let uso,gas;if(e.unidad==='HR'){uso=Math.round((4+rnd()*6)*10)/10;gas=e.ratio*x.bias*uso}else{uso=Math.round(40+rnd()*170);gas=uso/(e.ratio/x.bias)}
+      x.lec=Math.round((x.lec+uso)*10)/10;x.lv-=gas;if(x.lv<e.cap*0.35||x.lv<0){const g=Math.round((e.cap-Math.max(0,x.lv))*2)/2;x.lv=e.cap;day.push({e,g,lec:x.lec,op:x.op,fr:x.fr})}});
+    day.forEach((y,k)=>{if(stock<y.g+60){out.push({id:'I'+(++id),tipo:'I',fecha:fe,hora:hs[Math.min(iH,hs.length-1)],cisterna:ci,galones:2000,doc:'GR-'+(1000+id),proveedor:'GRIFO EL SOL'});stock+=2000;iH++}
+      stock-=y.g;out.push({id:'D'+(++id),tipo:'D',fecha:fe,hora:hs[Math.min(iH+k,hs.length-1)],cisterna:ci,despachador:des[0],codigo:y.e.codigo,equipo:y.e.equipo,unidad:y.e.unidad,lectura:y.lec,galones:y.g,operador:y.op,frente:y.fr,obs:''})});
+    if(f.getDay()===6&&d>0){const dif=d===13?-38:Math.round((rnd()*8-5)*2)/2;out.push({id:'M'+(++id),tipo:'M',fecha:fe,hora:'17:00',cisterna:ci,galones:Math.round((stock+dif)*2)/2});stock+=dif}}
+  return SEED=out}
+function srvRows(){const c=(()=>{try{return JSON.parse(store.get('cb_srv')||'{}')}catch(e){return{}}})(),G=(o,k)=>{const f=Object.keys(o).find(x=>U(x)===k);return f?o[f]:''},FD=v=>(String(v||'').match(/\d{4}-\d{2}-\d{2}/)||[''])[0],HM=v=>{const m=String(v||'').match(/(\d{1,2}):(\d{2})(?!.*\d:\d)/);return m?m[1].padStart(2,'0')+':'+m[2]:''};
+  return (c.despachos||[]).map(o=>({id:G(o,'ID'),tipo:'D',fecha:FD(G(o,'FECHA')),hora:HM(G(o,'HORA')),cisterna:U(G(o,'CISTERNA')),despachador:U(G(o,'DESPACHADOR')),codigo:U(G(o,'CODIGO')),equipo:U(G(o,'EQUIPO')),unidad:U(G(o,'UNIDAD')),lectura:+G(o,'LECTURA')||0,galones:+G(o,'GALONES')||0,operador:U(G(o,'OPERADOR')),frente:U(G(o,'FRENTE')),obs:G(o,'OBSERVACION'),foto_link:G(o,'FOTO')}))
+    .concat((c.ingresos||[]).map(o=>({id:G(o,'ID'),tipo:'I',fecha:FD(G(o,'FECHA')),hora:HM(G(o,'HORA')),cisterna:U(G(o,'CISTERNA')),galones:+G(o,'GALONES')||0,doc:G(o,'DOCUMENTO'),proveedor:G(o,'PROVEEDOR')})))
+    .concat((c.mediciones||[]).map(o=>({id:G(o,'ID'),tipo:'M',fecha:FD(G(o,'FECHA')),hora:HM(G(o,'HORA')),cisterna:U(G(o,'CISTERNA')),galones:+G(o,'GALONES MEDIDOS')||0})))}
+function todos(){const m=new Map();(DEMO?seed():srvRows()).concat(J('cb_db')).forEach(r=>{if(r&&r.id&&!r.anulado)m.set(r.id,r)});J('cb_db').forEach(r=>{if(r.anulado)m.delete(r.id)});return[...m.values()].sort((a,b)=>TS(a)<TS(b)?-1:TS(a)>TS(b)?1:0)}
+
+// ---------------- envío a la base (con cola sin señal) ----------------
+async function send(p){if(DEMO)return true;try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify(p)});const j=await r.json();return !!(j&&j.ok)}catch(e){return false}}
+function queue(p){const q=J('cb_q').filter(x=>x.id!==p.id);q.push(p);store.set('cb_q',JSON.stringify(q))}
+async function flush(){if(DEMO||!navigator.onLine)return;const q=J('cb_q');if(!q.length)return;const rest=[];for(const p of q){if(!(await send(p)))rest.push(p)}store.set('cb_q',JSON.stringify(rest));if(rest.length<q.length)await bajar()}
+async function bajar(){if(DEMO||!navigator.onLine)return;try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();if(j&&j.ok){store.set('cb_srv',JSON.stringify(j));if(j.master&&j.master.length){store.set('cb_master',JSON.stringify(j.master));cargarEquipos()}pintarTodo()}}catch(e){}}
+addEventListener('online',flush);
+async function guardar(rec,foto){const L=J('cb_db').filter(x=>x.id!==rec.id);L.push(rec);store.set('cb_db',JSON.stringify(L));if(foto)await fotoSet(rec.id,foto);
+  if(DEMO)return 'demo';const p={accion:rec.tipo==='D'?'despacho':rec.tipo==='I'?'ingreso':'medicion',...rec};if(foto)p.foto=foto.split(',')[1];if(await send(p))return 'ok';queue(p);return 'cola'}
+
+// ---------------- fotos (IndexedDB) ----------------
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('cb_fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function fotoSet(k,v){try{const db=await idb();await new Promise(ok=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
+async function fotoGet(k){try{const db=await idb();return await new Promise(ok=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+function comprimir(file){return new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.6))};im.onerror=()=>ok(null);im.src=u})}
+
+// ---------------- stock ----------------
+function stockHasta(ci,hastaTS){const c=CIS.find(x=>x.codigo===ci)||{};let s=+c.stockInicial||0;todos().forEach(r=>{if(r.cisterna!==ci||(hastaTS&&TS(r)>hastaTS))return;if(r.tipo==='I')s+=r.galones;else if(r.tipo==='D')s-=r.galones;else if(r.tipo==='M')s=r.galones});return s}
+// stock teórico sin ajustar por mediciones (para calcular diferencias)
+function mediciones(ci){const c=CIS.find(x=>x.codigo===ci)||{};let s=+c.stockInicial||0;const out=[];todos().forEach(r=>{if(r.cisterna!==ci)return;if(r.tipo==='I')s+=r.galones;else if(r.tipo==='D')s-=r.galones;else if(r.tipo==='M'){out.push({...r,teorico:s,dif:r.galones-s});s=r.galones}});return out}
+
+// ---------------- pestañas ----------------
+function tab(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));document.querySelectorAll('main section').forEach(s=>s.hidden=s.dataset.s!==v);if(v==='sto')pintarStock();if(v==='rep')pintarRep();if(v==='kpi')pintarKpi();scrollTo(0,0)}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.v));
+
+// ---------------- DESPACHO ----------------
+const opt=L=>L.map(x=>'<option value="'+esc(x.codigo||x)+'">'+esc(x.nombre||x)+'</option>').join('');
+['dCi','sCi','rCi'].forEach(k=>$(k).innerHTML=opt(CIS));$('dDe').innerHTML=opt(CFG.despachadores||[]);$('dFr').innerHTML='<option value="">—</option>'+opt(CFG.frentes||[]);
+let FOTO=null;
+function ultimo(cod,antesTS){let u=null;todos().forEach(r=>{if(r.tipo==='D'&&r.codigo===cod&&(!antesTS||TS(r)<antesTS))u=r});return u}
+function dEstado(){const cod=U($('dEq').value),e=EQ.get(cod),lec=+$('dLe').value,g=+$('dGa').value,ts=$('dFe').value+' '+($('dHo').value||'23:59');
+  const r={e,cod,lec,g,errs:[],warns:[],texto:''};
+  if(!cod){$('dEqI').textContent='';$('dCalc').innerHTML='';return r}
+  if(!e){$('dEqI').textContent='⚠ Código no registrado en la lista de equipos.';r.errs.push('El código '+cod+' no está en la lista de equipos.');$('dCalc').innerHTML='';return r}
+  const u=ultimo(cod,ts),un=e.unidad==='KM'?'km':'h';
+  $('dEqI').textContent=e.equipo+' · '+(e.unidad==='KM'?'kilometraje':'horómetro')+' · tanque '+e.cap+' gal · ratio esperado '+e.ratio+' '+(e.unidad==='KM'?'km/gal':'gal/h');
+  const L=[];if(u)L.push('Último abastecimiento: <b>'+fmtC(u.fecha)+' '+u.hora+'</b> · '+n1(u.lectura)+' '+e.unidad+' · '+n1(u.galones)+' gal');else L.push('Primer abastecimiento registrado de este equipo.');
+  let cls='ok';
+  if(lec&&u){const dl=Math.round((lec-u.lectura)*10)/10;
+    if(dl<0){cls='bad';r.errs.push('La lectura es menor que la del último abastecimiento ('+n1(u.lectura)+'). Si cambiaron el horómetro, explícalo en Observación.');L.push('⛔ Lectura menor que la anterior ('+n1(u.lectura)+').')}
+    else{L.push('Trabajó <b>'+n1(dl)+' '+un+'</b> desde el último abastecimiento.');
+      if(g&&dl>0){const real=e.unidad==='KM'?dl/g:g/dl,dev=e.ratio?(e.unidad==='KM'?(e.ratio-real)/e.ratio:(real-e.ratio)/e.ratio):null;
+        L.push('Ratio de este abastecimiento: <b>'+n2(real)+' '+(e.unidad==='KM'?'km/gal':'gal/h')+'</b> (esperado '+e.ratio+')'+(dev!=null?' · '+(dev>TOL?'<span class="c-bad">consume '+pct(dev).replace('+','')+' más de lo esperado</span>':'<span class="c-ok">dentro de lo esperado</span>'):''));
+        if(dev!=null&&dev>TOL&&cls==='ok')cls='warn'}
+      if(e.unidad==='HR'&&u&&dl>24*Math.max(1,(new Date($('dFe').value)-new Date(u.fecha))/864e5+1)){cls='warn';r.warns.push('Horas trabajadas muy altas para el tiempo transcurrido.');L.push('⚠ Revisa la lectura: '+n1(dl)+' h es mucho para el tiempo transcurrido.')}}}
+  if(g&&e.cap&&g>e.cap*1.05){cls='bad';r.errs.push('Los galones ('+n1(g)+') superan la capacidad del tanque ('+e.cap+' gal).');L.push('⛔ Supera la capacidad del tanque ('+e.cap+' gal).')}
+  const sc=stockHasta($('dCi').value,ts);if(g&&g>sc+5){cls='bad';r.errs.push('La cisterna solo tiene '+n1(sc)+' gal según el stock. Registra primero el ingreso.');L.push('⛔ Stock insuficiente en la cisterna ('+n1(sc)+' gal).')}
+  $('dCalc').innerHTML='<div class="info '+cls+'">'+L.join('<br>')+'</div>';return r}
+['dEq','dLe','dGa','dFe','dHo','dCi'].forEach(k=>$(k).addEventListener('input',dEstado));['dHo','dCi','dFe'].forEach(k=>$(k).addEventListener('change',dEstado));
+$('dFo').onchange=async e=>{const f=e.target.files[0];if(!f)return;FOTO=await comprimir(f);$('dPh').hidden=!FOTO;if(FOTO)$('dPi').src=FOTO};
+function msg(id,t,cls){$(id).textContent=t;$(id).className='msg'+(cls?' '+cls:'')}
+function bad(id,t){const el=$(id);if(el){el.classList.add('bad');el.focus({preventScroll:false});setTimeout(()=>el.classList.remove('bad'),2500)}msg('dMsg',t,'err');return false}
+$('dSave').onclick=async()=>{const st=dEstado();
+  if(!$('dFe').value)return bad('dFe','Falta la fecha.');if(!$('dHo').value)return bad('dHo','Falta la hora.');if(!$('dCi').value)return bad('dCi','Falta la cisterna.');
+  if(!st.cod)return bad('dEq','Falta el código del equipo.');if(!st.e)return bad('dEq',st.errs[0]);
+  if(!(st.lec>0))return bad('dLe','Falta el horómetro / kilometraje.');if(!(st.g>0))return bad('dGa','Faltan los galones.');
+  if(!U($('dOp').value))return bad('dOp','Falta el nombre del operador del equipo.');if(!FOTO)return bad('dFo','Falta la foto del horómetro.');
+  const menor=st.errs.find(x=>/menor/.test(x));if(menor&&!U($('dOb').value))return bad('dOb',menor);
+  const otro=st.errs.find(x=>!/menor/.test(x));if(otro)return bad('dGa',otro);
+  const rec={id:'D-'+Date.now().toString(36).toUpperCase(),tipo:'D',registro:new Date().toISOString(),fecha:$('dFe').value,hora:$('dHo').value,cisterna:$('dCi').value,despachador:$('dDe').value,codigo:st.cod,equipo:st.e.equipo,unidad:st.e.unidad,lectura:st.lec,galones:st.g,operador:U($('dOp').value),frente:$('dFr').value,obs:U($('dOb').value)};
+  $('dSave').disabled=true;const r=await guardar(rec,FOTO);$('dSave').disabled=false;
+  msg('dMsg','✓ Despacho registrado: '+rec.codigo+' · '+n1(rec.galones)+' gal'+(r==='demo'?' (modo demo: queda en este celular)':r==='cola'?' (sin señal: se enviará solo)':' · guardado en la base'),'ok');
+  ['dEq','dLe','dGa','dOp','dOb'].forEach(k=>$(k).value='');FOTO=null;$('dPh').hidden=true;$('dFo').value='';$('dEqI').textContent='';$('dCalc').innerHTML='';pintarHoy()};
+function pintarHoy(){const f=$('dFe').value||today(),ci=$('dCi').value,L=todos().filter(r=>r.tipo==='D'&&r.fecha===f&&r.cisterna===ci),mine=new Set(J('cb_db').map(r=>r.id));
+  $('dHoy').innerHTML=L.length?'<div class="tw"><table class="tbl"><tr><th>Hora</th><th>Equipo</th><th class="n">Lectura</th><th class="n">Galones</th><th>Operador</th><th></th></tr>'+L.map(r=>'<tr><td>'+r.hora+'</td><td>'+esc(r.codigo)+'</td><td class="n">'+n1(r.lectura)+' '+r.unidad+'</td><td class="n">'+n1(r.galones)+'</td><td>'+esc(r.operador)+'</td><td>'+(mine.has(r.id)?'<button class="btn sm" data-an="'+r.id+'">Anular</button>':'')+'</td></tr>').join('')+'<tr class="tot"><td colspan="3">Total '+L.length+' despachos</td><td class="n">'+n1(L.reduce((a,r)=>a+r.galones,0))+'</td><td colspan="2"></td></tr></table></div>':'<p class="empty">Aún no hay despachos en esta fecha.</p>';
+  $('dHoy').querySelectorAll('[data-an]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Anular este despacho?'))return;const L2=J('cb_db').map(r=>r.id===b.dataset.an?{...r,anulado:true}:r);store.set('cb_db',JSON.stringify(L2));if(!DEMO){const p={accion:'anular',id:b.dataset.an};if(!(await send(p)))queue(p)}pintarHoy()})}
+$('dFe').addEventListener('change',pintarHoy);$('dCi').addEventListener('change',pintarHoy);
+
+// ---------------- STOCK ----------------
+function pintarStock(){const ci=$('sCi').value,c=CIS.find(x=>x.codigo===ci)||{},s=stockHasta(ci),cap=+c.capacidad||1,M=mediciones(ci),um=M[M.length-1];
+  $('sNow').innerHTML='<div class="big">'+n1(s)+' <small>gal en la cisterna (teórico)</small></div><div class="meter"><i style="width:'+Math.max(0,Math.min(100,s/cap*100))+'%"></i></div><p class="hint">Capacidad '+n1(cap)+' gal · '+Math.round(s/cap*100)+'% · '+(s<cap*0.25?'<b class="c-bad">Stock bajo: programa una recarga.</b>':'')+'</p>'+
+    (um?'<div class="info '+(Math.abs(um.dif)>20?'bad':Math.abs(um.dif)>8?'warn':'ok')+'" style="margin-top:10px">Última medición: <b>'+fmtC(um.fecha)+' '+um.hora+'</b> · medido '+n1(um.galones)+' gal vs teórico '+n1(um.teorico)+' gal → diferencia <b>'+(um.dif>0?'+':'')+n1(um.dif)+' gal</b>'+(um.dif<-20?' (faltante: revisar fugas o despachos no registrados)':'')+'</div>':'');
+  const L=todos().filter(r=>r.cisterna===ci).slice(-15).reverse();
+  $('sMov').innerHTML=L.length?'<table class="tbl"><tr><th>Fecha</th><th>Hora</th><th>Movimiento</th><th class="n">Galones</th></tr>'+L.map(r=>'<tr><td>'+fmtC(r.fecha)+'</td><td>'+r.hora+'</td><td>'+(r.tipo==='D'?'Despacho · '+esc(r.codigo):r.tipo==='I'?'Ingreso · '+esc(r.doc||''):'Medición (varillaje)')+'</td><td class="n '+(r.tipo==='D'?'c-bad':r.tipo==='I'?'c-ok':'')+'">'+(r.tipo==='D'?'−':r.tipo==='I'?'+':'= ')+n1(r.galones)+'</td></tr>').join('')+'</table>':'<p class="empty">Sin movimientos.</p>'}
+$('sCi').onchange=pintarStock;
+$('iSave').onclick=async()=>{const g=+$('iGa').value,ci=$('sCi').value,c=CIS.find(x=>x.codigo===ci)||{};if(!(g>0))return msg('iMsg','Faltan los galones recibidos.','err');if(!U($('iDo').value))return msg('iMsg','Falta el N° de guía o vale.','err');if(!$('iHo').value)return msg('iMsg','Falta la hora.','err');
+  const s=stockHasta(ci);if(c.capacidad&&s+g>c.capacidad*1.02)return msg('iMsg','Con '+n1(g)+' gal la cisterna pasaría su capacidad ('+n1(c.capacidad)+' gal). Revisa los galones.','err');
+  const rec={id:'I-'+Date.now().toString(36).toUpperCase(),tipo:'I',registro:new Date().toISOString(),fecha:$('iFe').value||today(),hora:$('iHo').value,cisterna:ci,galones:g,doc:U($('iDo').value),proveedor:U($('iPr').value)};
+  const r=await guardar(rec);msg('iMsg','✓ Ingreso registrado: +'+n1(g)+' gal'+(r==='cola'?' (sin señal: se enviará solo)':''),'ok');['iGa','iDo','iPr'].forEach(k=>$(k).value='');pintarStock()};
+$('mSave').onclick=async()=>{const g=+$('mGa').value,ci=$('sCi').value;if(!(g>=0)||$('mGa').value==='')return msg('mMsg','Faltan los galones medidos.','err');if(!$('mHo').value)return msg('mMsg','Falta la hora.','err');
+  const rec={id:'M-'+Date.now().toString(36).toUpperCase(),tipo:'M',registro:new Date().toISOString(),fecha:$('mFe').value||today(),hora:$('mHo').value,cisterna:ci,galones:g};
+  const r=await guardar(rec);const M=mediciones(ci),um=M.find(x=>x.id===rec.id);msg('mMsg','✓ Medición registrada'+(um?' · diferencia '+(um.dif>0?'+':'')+n1(um.dif)+' gal frente al teórico':'')+(r==='cola'?' (sin señal: se enviará sola)':''),um&&Math.abs(um.dif)>20?'err':'ok');$('mGa').value='';pintarStock()};
+
+// ---------------- REPORTE DIARIO ----------------
+function diaRes(f,ci){const ini=stockHasta(ci,f+' 00:00')+0,L=todos().filter(r=>r.cisterna===ci&&r.fecha===f),D=L.filter(r=>r.tipo==='D'),I=L.filter(r=>r.tipo==='I'),M=mediciones(ci).filter(r=>r.fecha===f);
+  const pre=todos().filter(r=>r.cisterna===ci&&TS(r)<f+' 00:00');const ini2=pre.length?stockHasta(ci,TS(pre[pre.length-1])):(+(CIS.find(x=>x.codigo===ci)||{}).stockInicial||0);
+  return{D,I,M,ini:ini2,ing:I.reduce((a,r)=>a+r.galones,0),des:D.reduce((a,r)=>a+r.galones,0),fin:stockHasta(ci,f+' 23:59'),_:ini}}
+function pintarRep(){const f=$('rFe').value||today(),ci=$('rCi').value,R=diaRes(f,ci);
+  $('rRes').innerHTML='<div class="kpis"><div class="k"><small>Stock inicial</small><b>'+n1(R.ini)+'</b><span>gal</span></div><div class="k ok"><small>Ingresos</small><b>+'+n1(R.ing)+'</b><span>'+R.I.length+' recarga(s)</span></div><div class="k bad"><small>Despachos</small><b>−'+n1(R.des)+'</b><span>'+R.D.length+' equipo(s)</span></div><div class="k"><small>Stock final</small><b>'+n1(R.fin)+'</b><span>gal'+(R.M.length?' · con varillaje':'')+'</span></div></div>'+
+    (R.D.length?'<div class="tw"><table class="tbl"><tr><th>N°</th><th>Hora</th><th>Código</th><th>Equipo</th><th class="n">Lectura</th><th class="n">Galones</th><th>Operador</th></tr>'+R.D.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+r.hora+'</td><td>'+esc(r.codigo)+'</td><td>'+esc(r.equipo)+'</td><td class="n">'+n1(r.lectura)+' '+r.unidad+'</td><td class="n">'+n1(r.galones)+'</td><td>'+esc(r.operador)+'</td></tr>').join('')+'</table></div>':'<p class="empty">No hay despachos en esta fecha.</p>')}
+$('rFe').addEventListener('change',pintarRep);$('rCi').onchange=pintarRep;
+const imgSize=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([i.width,i.height]);i.onerror=()=>ok(null);i.src=src});
+async function logoData(){if(!CFG.logo)return null;try{const b=await (await fetch(CFG.logo)).blob();return await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)})}catch(e){return null}}
+$('rPdf').onclick=async()=>{const f=$('rFe').value||today(),ci=$('rCi').value,c=CIS.find(x=>x.codigo===ci)||{},R=diaRes(f,ci);if(!R.D.length&&!R.I.length)return msg('rMsg','No hay movimientos en esa fecha.','err');
+  msg('rMsg','Generando PDF…');const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'}),W=595,M=36;let y=M;const lg=await logoData();
+  const head=()=>{doc.setDrawColor(75,111,127);doc.setLineWidth(1);if(lg)try{doc.addImage(lg,'PNG',M,y,90,30)}catch(e){}doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('REGISTRO DIARIO DE DESPACHO DE COMBUSTIBLE',W/2+30,y+14,{align:'center'});doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text((CFG.empresa||'')+(CFG.proyecto?' · '+CFG.proyecto:''),W/2+30,y+28,{align:'center'});y+=42;doc.line(M,y,W-M,y);y+=14};
+  head();doc.setFontSize(9);
+  const kv=[['FECHA',fmtF(f)],['CISTERNA',c.nombre||ci],['DESPACHADOR',[...new Set(R.D.map(r=>r.despachador).filter(Boolean))].join(', ')||'—'],['PRECIO GALÓN',MON+' '+n2(PRECIO)]];
+  kv.forEach((p,i)=>{const x=M+(i%2)*((W-2*M)/2);if(i%2===0&&i)y+=14;doc.setFont('helvetica','bold');doc.text(p[0]+':',x,y);doc.setFont('helvetica','normal');doc.text(String(p[1]),x+80,y)});y+=20;
+  const cols=[['N°',22],['HORA',36],['CÓDIGO',48],['EQUIPO',118],['LECTURA',62],['GALONES',50],['OPERADOR',100],['FRENTE',87]],th=16;
+  const tH=()=>{let x=M;doc.setFillColor(75,111,127);doc.rect(M,y,W-2*M,th,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(8);cols.forEach(cc=>{doc.text(cc[0],x+3,y+11);x+=cc[1]});doc.setTextColor(0);doc.setFont('helvetica','normal');y+=th};
+  tH();R.D.forEach((r,i)=>{if(y>760){doc.addPage();y=M;tH()}let x=M;const v=[i+1,r.hora,r.codigo,r.equipo,n1(r.lectura)+' '+r.unidad,n1(r.galones),r.operador,r.frente||''];if(i%2){doc.setFillColor(242,245,246);doc.rect(M,y,W-2*M,th,'F')}
+    v.forEach((t,k)=>{doc.text(doc.splitTextToSize(String(t),cols[k][1]-5)[0],k===5||k===4?x+cols[k][1]-4:x+3,y+11,k===5||k===4?{align:'right'}:undefined);x+=cols[k][1]});doc.setDrawColor(215,223,226);doc.line(M,y+th,W-M,y+th);y+=th});
+  doc.setFont('helvetica','bold');doc.text('TOTAL '+R.D.length+' DESPACHOS',M+3,y+12);doc.text(n1(R.des)+' gal',M+22+36+48+118+62+50-4,y+12,{align:'right'});doc.text(MON+' '+n2(R.des*PRECIO),W-M-4,y+12,{align:'right'});y+=40;
+  if(y>650){doc.addPage();y=M}
+  doc.setFontSize(10);doc.text('CONTROL DE STOCK DE LA CISTERNA',M,y);y+=8;doc.setFontSize(9);doc.setFont('helvetica','normal');
+  [['Stock inicial del día',R.ini],['(+) Ingresos'+(R.I.length?' ('+R.I.map(r=>r.doc).join(', ')+')':''),R.ing],['(-) Despachos',R.des],['Stock final'+(R.M.length?' (con medición de varillaje)':' (teórico)'),R.fin]].forEach((p,i)=>{y+=15;doc.rect(M,y-11,(W-2*M)*0.6,15);doc.text(p[0],M+5,y);doc.text(n1(p[1])+' gal',M+(W-2*M)*0.6-5,y,{align:'right'})});
+  R.M.forEach(m=>{y+=17;doc.text('Varillaje '+m.hora+': medido '+n1(m.galones)+' gal · teórico '+n1(m.teorico)+' gal · diferencia '+(m.dif>0?'+':'')+n1(m.dif)+' gal',M,y)});
+  y=Math.max(y+70,700);if(y>790){doc.addPage();y=120}
+  [['DESPACHADOR',M+40],['SUPERVISOR / RESIDENTE',W-M-200]].forEach(p=>{doc.line(p[1],y,p[1]+160,y);doc.setFont('helvetica','bold');doc.text(p[0],p[1]+80,y+12,{align:'center'})});
+  if($('rFotos').checked){const F=[];for(const r of R.D){const d=await fotoGet(r.id);if(d)F.push([r,d])}
+    if(F.length){const cw=(W-2*M-12)/2,ch=200;let k=0;for(const[r,d]of F){if(k%6===0){doc.addPage();y=M;head();doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('FOTOS DE HORÓMETROS / TABLEROS · '+fmtF(f),M,y);y+=10}
+      const col=k%2,rowi=Math.floor((k%6)/2),x=M+col*(cw+12),yy=y+rowi*(ch+30),sz=await imgSize(d);if(sz){const s=Math.min(cw/sz[0],(ch-6)/sz[1]),w=sz[0]*s,h=sz[1]*s;try{doc.addImage(d,'JPEG',x+(cw-w)/2,yy+(ch-h)/2,w,h)}catch(e){}}
+      doc.setDrawColor(215,223,226);doc.rect(x,yy,cw,ch);doc.setFontSize(8);doc.setFont('helvetica','normal');doc.text(r.codigo+' · '+r.hora+' · '+n1(r.lectura)+' '+r.unidad+' · '+n1(r.galones)+' gal',x+cw/2,yy+ch+12,{align:'center'});k++}}}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(120);doc.text('Página '+i+' de '+n,W-M,828,{align:'right'});doc.setTextColor(0)}
+  const name='COMBUSTIBLE_'+ci+'_'+f+'.pdf',blob=doc.output('blob'),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  msg('rMsg','✓ PDF listo: '+name,'ok')};
+
+// ---------------- KPIs ----------------
+function ratios(de,ha,filtro){const D=todos().filter(r=>r.tipo==='D'),por=new Map();D.forEach(r=>{if(!por.has(r.codigo))por.set(r.codigo,[]);por.get(r.codigo).push(r)});
+  const out=[];por.forEach((L,cod)=>{const e=EQ.get(cod)||{codigo:cod,equipo:L[0].equipo,unidad:L[0].unidad,ratio:0,cap:0};if(filtro&&filtro!==cod&&filtro!==e.equipo)return;
+    L.sort((a,b)=>a.lectura-b.lectura||(TS(a)<TS(b)?-1:1));let gal=0,galR=0,dl=0,n=0;
+    L.forEach((r,i)=>{if(r.fecha<de||r.fecha>ha)return;gal+=r.galones;n++;if(i>0){const d=r.lectura-L[i-1].lectura;if(d>0&&d<(e.unidad==='KM'?5000:500)){galR+=r.galones;dl+=d}}});
+    if(!n)return;const real=galR&&dl?(e.unidad==='KM'?dl/galR:galR/dl):null,esp=e.ratio?(e.unidad==='KM'?dl/e.ratio:e.ratio*dl):null,dev=esp?(galR-esp)/esp:null,exc=esp?Math.max(0,galR-esp):0;
+    out.push({e,n,gal,galR,dl,real,dev,exc,costo:gal*PRECIO,costoExc:exc*PRECIO})});
+  return out.sort((a,b)=>b.gal-a.gal)}
+function pintarKpi(){const de=$('kDe').value,ha=$('kHa').value,fi=$('kTi').value,R=ratios(de,ha,fi);
+  const tg=R.reduce((a,x)=>a+x.gal,0),tc=tg*PRECIO,te=R.reduce((a,x)=>a+x.costoExc,0),sobre=R.filter(x=>x.dev!=null&&x.dev>TOL),M=CIS.flatMap(c=>mediciones(c.codigo)).filter(m=>m.fecha>=de&&m.fecha<=ha),dm=M.reduce((a,m)=>a+m.dif,0);
+  const kk=(t,v,s,c)=>'<div class="k '+(c||'')+'"><small>'+t+'</small><b>'+v+'</b><span>'+s+'</span></div>';
+  $('kK').innerHTML=kk('Galones despachados',n1(tg),R.reduce((a,x)=>a+x.n,0)+' despachos · '+R.length+' equipos')+kk('Costo de combustible',MON+' '+Math.round(tc).toLocaleString('es-PE'),'a '+MON+' '+n2(PRECIO)+' por galón')+
+    kk('Costo por consumo excesivo',MON+' '+Math.round(te).toLocaleString('es-PE'),sobre.length+' equipo(s) sobre el ratio esperado',te>0?'bad':'ok')+kk('Diferencia de varillaje',(dm>0?'+':'')+n1(dm)+' gal',M.length+' medición(es) en el periodo',dm<-20?'bad':Math.abs(dm)>8?'warn':'ok');
+  const barras=(L,km)=>L.length?L.map(x=>{const mx=Math.max(...L.map(y=>Math.max(y.real||0,y.e.ratio||0)))*1.1||1,c=x.dev!=null&&x.dev>TOL?'var(--bad)':'var(--ok)';
+    return '<div class="br"><div class="t"><span><b>'+esc(x.e.codigo)+'</b> '+esc(x.e.equipo)+'</span><span>'+n2(x.real)+' vs '+(x.e.ratio||'—')+(x.dev!=null?' · <span class="'+(x.dev>TOL?'c-bad':'c-ok')+'">'+(km?'rinde '+pct(-x.dev):pct(x.dev))+'</span>':'')+'</span></div><div class="tr"><i style="width:'+((x.real||0)/mx*100)+'%;background:'+c+'"></i>'+(x.e.ratio?'<u style="left:'+(x.e.ratio/mx*100)+'%"></u>':'')+'</div></div>'}).join(''):'<p class="empty">Sin datos en el periodo.</p>';
+  $('kBH').innerHTML=barras(R.filter(x=>x.e.unidad==='HR'&&x.real!=null).sort((a,b)=>(b.dev||0)-(a.dev||0)),false);
+  $('kBK').innerHTML=barras(R.filter(x=>x.e.unidad==='KM'&&x.real!=null).sort((a,b)=>(b.dev||0)-(a.dev||0)),true);
+  $('kT').innerHTML=R.length?'<table class="tbl"><tr><th>Código</th><th>Equipo</th><th class="n">Desp.</th><th class="n">Galones</th><th class="n">HR / KM</th><th class="n">Esperado</th><th class="n">Real</th><th class="n">Desviación</th><th class="n">Costo</th><th class="n">Costo exceso</th></tr>'+
+    R.map(x=>'<tr><td><b>'+esc(x.e.codigo)+'</b></td><td>'+esc(x.e.equipo)+'</td><td class="n">'+x.n+'</td><td class="n">'+n1(x.gal)+'</td><td class="n">'+n1(x.dl)+' '+x.e.unidad+'</td><td class="n">'+(x.e.ratio||'—')+' '+(x.e.unidad==='KM'?'km/gal':'gal/h')+'</td><td class="n">'+(x.real==null?'—':n2(x.real))+'</td><td class="n '+(x.dev==null?'':x.dev>TOL?'c-bad':'c-ok')+'">'+pct(x.dev)+'</td><td class="n">'+Math.round(x.costo).toLocaleString('es-PE')+'</td><td class="n '+(x.costoExc>0?'c-bad':'')+'">'+Math.round(x.costoExc).toLocaleString('es-PE')+'</td></tr>').join('')+
+    '<tr class="tot"><td colspan="3">Total</td><td class="n">'+n1(tg)+'</td><td colspan="4"></td><td class="n">'+Math.round(tc).toLocaleString('es-PE')+'</td><td class="n">'+Math.round(te).toLocaleString('es-PE')+'</td></tr></table><p class="hint">Desviación: cuánto combustible más (+) o menos (−) del esperado consumió el equipo para el trabajo que hizo. Rojo si pasa de '+Math.round(TOL*100)+'%.</p>':'<p class="empty">Sin despachos en el periodo.</p>';
+  const dias=[];for(let d=new Date(de+'T00:00');iso(d)<=ha;d.setDate(d.getDate()+1))dias.push(iso(d));const gd=new Map(dias.map(d=>[d,0]));todos().forEach(r=>{if(r.tipo==='D'&&gd.has(r.fecha)&&(!fi||fi===r.codigo||fi===r.equipo))gd.set(r.fecha,gd.get(r.fecha)+r.galones)});
+  const mx=Math.max(1,...gd.values());$('kD').innerHTML='<div class="cols">'+[...gd].map(([d,g])=>'<i title="'+fmtC(d)+': '+n1(g)+' gal" style="height:'+(g/mx*100)+'%"></i>').join('')+'</div><div class="cx"><span>'+fmtC(de)+'</span><span>máx. '+n1(mx)+' gal/día</span><span>'+fmtC(ha)+'</span></div>';
+  $('kM').innerHTML=M.length?'<table class="tbl"><tr><th>Fecha</th><th>Cisterna</th><th class="n">Medido</th><th class="n">Teórico</th><th class="n">Diferencia</th></tr>'+M.map(m=>'<tr><td>'+fmtC(m.fecha)+' '+m.hora+'</td><td>'+esc(m.cisterna)+'</td><td class="n">'+n1(m.galones)+'</td><td class="n">'+n1(m.teorico)+'</td><td class="n '+(m.dif<-20?'c-bad':Math.abs(m.dif)>8?'c-warn':'c-ok')+'">'+(m.dif>0?'+':'')+n1(m.dif)+'</td></tr>').join('')+'</table>':'<p class="empty">Sin mediciones en el periodo.</p>'}
+['kDe','kHa','kTi'].forEach(k=>$(k).addEventListener('change',pintarKpi));
+
+// ---------------- inicio ----------------
+function pintarTodo(){pintarHoy();if(!$('sNow').closest('section').hidden)pintarStock();if(!$('rRes').closest('section').hidden)pintarRep();if(!$('kK').closest('section').hidden)pintarKpi()}
+cargarEquipos();
+(()=>{const h=today(),d30=new Date();d30.setDate(d30.getDate()-30);['dFe','iFe','mFe','rFe'].forEach(k=>$(k).value=h);$('kDe').value=iso(d30);$('kHa').value=h;const hr=new Date();['dHo','iHo','mHo'].forEach(k=>$(k).value=hr.getHours()+':'+hr.getMinutes())})();
+pintarHoy();if(location.hash==='#kpis')tab('kpi');
+flush().then(bajar);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>

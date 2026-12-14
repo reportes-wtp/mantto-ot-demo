@@ -1,0 +1,118 @@
+/**
+ * COMBUSTIBLE · BASE DE DATOS (Google Sheets + Drive)
+ * ------------------------------------------------------------
+ * 1. Crear un Google Sheets nuevo (ej. "BASE COMBUSTIBLE"). Zona horaria: (GMT-05:00) Lima.
+ * 2. Extensiones → Apps Script → pegar este código → Guardar.
+ * 3. Ejecutar una vez CONFIGURAR (botón ▶) para crear las hojas y dar permisos.
+ * 4. Implementar → Nueva implementación → Aplicación web
+ *      Ejecutar como: Yo   ·   Quién tiene acceso: Cualquier persona
+ * 5. Copiar la URL que termina en /exec y pegarla en config.js:
+ *      backend: { tipo: 'google', url: 'https://script.google.com/macros/s/.../exec' }
+ *
+ * Hojas:
+ *   DESPACHOS   → la llena la app (un despacho por fila)
+ *   INGRESOS    → recargas de la cisterna (la llena la app)
+ *   MEDICIONES  → varillaje de la cisterna (la llena la app)
+ *   MASTER      → equipos: CODIGO, EQUIPO, UNIDAD (HR/KM), RATIO ESPERADO, CAPACIDAD TANQUE
+ *                 (si está vacía, la app usa los equipos de config.js)
+ * Las fotos de horómetros se guardan en Drive, carpeta "COMBUSTIBLE_FOTOS".
+ */
+const CARPETA_FOTOS = 'COMBUSTIBLE_FOTOS';
+const CARPETA_ID = '';   // ID de una carpeta de Drive (vacío = crea COMBUSTIBLE_FOTOS)
+
+const COLS_D = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['DESPACHADOR', 'despachador'],
+  ['CODIGO', 'codigo'], ['EQUIPO', 'equipo'], ['UNIDAD', 'unidad'], ['LECTURA', 'lectura'], ['GALONES', 'galones'], ['OPERADOR', 'operador'],
+  ['FRENTE', 'frente'], ['OBSERVACION', 'obs'], ['FOTO', 'foto_link'], ['ESTADO', 'estado']];
+const COLS_I = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['GALONES', 'galones'], ['DOCUMENTO', 'doc'], ['PROVEEDOR', 'proveedor'], ['ESTADO', 'estado']];
+const COLS_M = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['GALONES MEDIDOS', 'galones'], ['ESTADO', 'estado']];
+const COLS_MASTER = ['CODIGO', 'EQUIPO', 'UNIDAD', 'RATIO ESPERADO', 'CAPACIDAD TANQUE'];
+const TEXTO = ['fecha', 'hora'];
+const HOJAS = { despacho: ['DESPACHOS', COLS_D], ingreso: ['INGRESOS', COLS_I], medicion: ['MEDICIONES', COLS_M] };
+
+function CONFIGURAR() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.values(HOJAS).forEach(h => hoja_(ss, h[0], h[1].map(c => c[0])));
+  hoja_(ss, 'MASTER', COLS_MASTER);
+  DriveApp.getRootFolder();
+}
+
+function doGet() { return ContentService.createTextOutput('OK - Base de combustible activa'); }
+
+function doPost(e) {
+  const d = JSON.parse(e.postData.contents || '{}');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (d.accion === 'datos') {
+    const L = (n, c) => leer_(hoja_(ss, n, c.map(x => x[0])), 20000).filter(o => String(o['ESTADO'] || '') !== 'ANULADO');
+    return json_({ ok: true, despachos: L('DESPACHOS', COLS_D), ingresos: L('INGRESOS', COLS_I), mediciones: L('MEDICIONES', COLS_M), master: leer_(hoja_(ss, 'MASTER', COLS_MASTER)) });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (d.accion === 'anular') {
+      for (const h of Object.values(HOJAS)) {
+        const sh = hoja_(ss, h[0], h[1].map(c => c[0])), f = buscar_(sh, d.id);
+        if (f) { sh.getRange(f, h[1].findIndex(c => c[1] === 'estado') + 1).setValue('ANULADO'); return json_({ ok: true }); }
+      }
+      return json_({ ok: true });
+    }
+    const h = HOJAS[d.accion];
+    if (!h) return json_({ ok: false, error: 'Acción no válida' });
+    if (d.accion === 'despacho' && d.foto) {
+      const nom = (d.fecha || '') + '_' + (d.codigo || '') + '_' + String(d.hora || '').replace(':', '') + '.jpg';
+      d.foto_link = carpeta_().createFile(Utilities.newBlob(Utilities.base64Decode(d.foto), 'image/jpeg', nom)).getUrl();
+    }
+    delete d.foto;
+    const sh = hoja_(ss, h[0], h[1].map(c => c[0])), fila = buscar_(sh, d.id);
+    if (fila && !d.foto_link && d.accion === 'despacho') d.foto_link = sh.getRange(fila, COLS_D.findIndex(c => c[1] === 'foto_link') + 1).getValue();
+    const valores = h[1].map(c => {
+      const v = d[c[1]];
+      if (c[1] === 'registro') return new Date(v || Date.now());
+      if (v === null || v === undefined) return '';
+      return TEXTO.includes(c[1]) && v !== '' ? "'" + v : v;
+    });
+    if (fila) sh.getRange(fila, 1, 1, valores.length).setValues([valores]);
+    else sh.appendRow(valores);
+    return json_({ ok: true });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function leer_(sh, max) {
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const desde = max && n > max ? n - max + 2 : 2;
+  const cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const tz = Session.getScriptTimeZone();
+  return sh.getRange(desde, 1, sh.getLastRow() - desde + 1, cab.length).getValues().map(r => {
+    const o = {};
+    cab.forEach((c, i) => { const v = r[i]; o[c] = v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd HH:mm') : v; });
+    return o;
+  });
+}
+
+function hoja_(ss, nombre, cab) {
+  let sh = ss.getSheetByName(nombre);
+  if (!sh) {
+    sh = ss.insertSheet(nombre);
+    sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#4b6f7f').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function buscar_(sh, id) {
+  if (!id || sh.getLastRow() < 2) return 0;
+  const f = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(String(id)).matchEntireCell(true).findNext();
+  return f ? f.getRow() : 0;
+}
+
+function carpeta_() {
+  if (CARPETA_ID) return DriveApp.getFolderById(CARPETA_ID);
+  const it = DriveApp.getFoldersByName(CARPETA_FOTOS);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA_FOTOS);
+}
+
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
