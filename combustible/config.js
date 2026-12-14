@@ -6,6 +6,10 @@
 window.CFG = {
   empresa: 'MANTTO · DEMO',            // sale en la app y en el PDF
   proyecto: 'PROYECTO DEMO',
+  cliente: 'CLIENTE DEMO',
+  // Encabezado del formato impreso (Registro de Combustible)
+  formato: { codigo: 'REG-COMB-001', version: '001', fecha: '16 de marzo 2026' },
+  turnoDia: ['06:00', '18:00'],         // de esta hora a esta hora es turno DÍA; el resto, NOCHE
   logo: 'logo.png',
   // 'demo'   : los datos quedan en el celular (para mostrar la app)
   // 'google' : Google Sheets + Drive. Pegar la URL de la aplicación web que termina en /exec
@@ -17,10 +21,13 @@ window.CFG = {
 
   // Cisternas que despachan: código, nombre, capacidad (gal) y stock inicial
   cisternas: [
-    { codigo: 'CC-01', nombre: 'CISTERNA DE COMBUSTIBLE CC-01', capacidad: 2500, stockInicial: 1800 }
+    { codigo: 'CC-01', nombre: 'CISTERNA DE COMBUSTIBLE CC-01', marca: 'VOLKSWAGEN', modelo: '17.210', capacidad: 2500, stockInicial: 1800 }
   ],
   // Operador de la cisterna y ayudantes
-  despachadores: ['LUIS QUISPE', 'CARLOS RAMOS'],
+  // Operador de la cisterna: nombre y fotocheck / DNI
+  despachadores: [['LUIS QUISPE', '45871236'], ['CARLOS RAMOS', '41236587']],
+  areas: ['MANTENIMIENTO', 'MOVIMIENTO DE TIERRAS', 'OBRAS CIVILES'],
+  // sugerencias para 'Ubicación exacta' (se puede escribir otra)
   frentes: ['CANTERA', 'TALLER', 'FRENTE NORTE', 'FRENTE SUR', 'PLANTA'],
 
   // Equipos: código, equipo, unidad (HR o KM), ratio esperado, capacidad del tanque (gal)

@@ -15,15 +15,15 @@
  *   MEDICIONES  → varillaje de la cisterna (la llena la app)
  *   MASTER      → equipos: CODIGO, EQUIPO, UNIDAD (HR/KM), RATIO ESPERADO, CAPACIDAD TANQUE
  *                 (si está vacía, la app usa los equipos de config.js)
- * Las fotos de horómetros se guardan en Drive, carpeta "COMBUSTIBLE_FOTOS".
+ * Las fotos de horómetros y las firmas se guardan en Drive, carpeta "COMBUSTIBLE_FOTOS".
  */
 const CARPETA_FOTOS = 'COMBUSTIBLE_FOTOS';
 const CARPETA_ID = '';   // ID de una carpeta de Drive (vacío = crea COMBUSTIBLE_FOTOS)
 
-const COLS_D = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['DESPACHADOR', 'despachador'],
+const COLS_D = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['TURNO', 'turno'], ['CISTERNA', 'cisterna'], ['DESPACHADOR', 'despachador'],
   ['CODIGO', 'codigo'], ['EQUIPO', 'equipo'], ['UNIDAD', 'unidad'], ['LECTURA', 'lectura'], ['GALONES', 'galones'], ['OPERADOR', 'operador'],
-  ['FRENTE', 'frente'], ['OBSERVACION', 'obs'], ['FOTO', 'foto_link'], ['ESTADO', 'estado']];
-const COLS_I = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['GALONES', 'galones'], ['DOCUMENTO', 'doc'], ['PROVEEDOR', 'proveedor'], ['ESTADO', 'estado']];
+  ['UBICACION', 'frente'], ['OBSERVACION', 'obs'], ['FOTO', 'foto_link'], ['FIRMA', 'firma_link'], ['ESTADO', 'estado']];
+const COLS_I = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['TURNO', 'turno'], ['CISTERNA', 'cisterna'], ['GALONES', 'galones'], ['DOCUMENTO', 'doc'], ['PROVEEDOR', 'proveedor'], ['ESTADO', 'estado']];
 const COLS_M = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['GALONES MEDIDOS', 'galones'], ['ESTADO', 'estado']];
 const COLS_MASTER = ['CODIGO', 'EQUIPO', 'UNIDAD', 'RATIO ESPERADO', 'CAPACIDAD TANQUE'];
 const TEXTO = ['fecha', 'hora'];
@@ -61,9 +61,14 @@ function doPost(e) {
       const nom = (d.fecha || '') + '_' + (d.codigo || '') + '_' + String(d.hora || '').replace(':', '') + '.jpg';
       d.foto_link = carpeta_().createFile(Utilities.newBlob(Utilities.base64Decode(d.foto), 'image/jpeg', nom)).getUrl();
     }
-    delete d.foto;
+    if (d.accion === 'despacho' && d.firma) {
+      const nom = (d.fecha || '') + '_' + (d.codigo || '') + '_' + String(d.hora || '').replace(':', '') + '_FIRMA.png';
+      d.firma_link = carpeta_().createFile(Utilities.newBlob(Utilities.base64Decode(d.firma), 'image/png', nom)).getUrl();
+    }
+    delete d.foto; delete d.firma;
     const sh = hoja_(ss, h[0], h[1].map(c => c[0])), fila = buscar_(sh, d.id);
     if (fila && !d.foto_link && d.accion === 'despacho') d.foto_link = sh.getRange(fila, COLS_D.findIndex(c => c[1] === 'foto_link') + 1).getValue();
+    if (fila && !d.firma_link && d.accion === 'despacho') d.firma_link = sh.getRange(fila, COLS_D.findIndex(c => c[1] === 'firma_link') + 1).getValue();
     const valores = h[1].map(c => {
       const v = d[c[1]];
       if (c[1] === 'registro') return new Date(v || Date.now());
