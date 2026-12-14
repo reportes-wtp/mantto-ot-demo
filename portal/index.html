@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MANTTO · Sistema de mantenimiento</title>
+<meta name="theme-color" content="#1f3b4d">
+<link rel="icon" href="../icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tablero para la jefatura, sobrio y directo
+   IDEA: una sola puerta a las 4 apps y una sola pantalla con lo que importa
+   COLOUR and TYPE: azul petróleo + rojo de acción; Barlow Condensed + Inter (mismo sistema que las apps) */
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f6,#0e1418);--card:light-dark(#fff,#172027);--ink:light-dark(#16232c,#e6edf1);--mut:light-dark(#5a6b76,#93a3ad);--line:light-dark(#d8e0e5,#283641);--nav:#1f3b4d;--red:#e8412b;--ok:#1e8449;--warn:#b9770e;--bad:#c0392b;--hd:light-dark(#1f3b4d,#b8cfdc)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--nav);color:#fff;padding:22px max(5vw,16px) 24px;border-bottom:5px solid var(--red)}
+.top img{height:34px;background:#fff;border-radius:6px;padding:3px 6px;margin-bottom:12px}
+.top h1{font:700 clamp(30px,6vw,46px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+.top p{margin:6px 0 0;opacity:.85;max-width:60ch}
+main{max-width:1180px;margin:0 auto;padding:20px max(4vw,14px) 80px}
+h2{font:700 26px/1.15 "Barlow Condensed",sans-serif;margin:30px 0 12px;color:var(--hd)}
+h2:first-child{margin-top:4px}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.app{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;color:inherit;text-decoration:none;border-top:4px solid var(--c,var(--nav))}
+.app:hover{border-color:var(--c,var(--nav))}
+.app b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.app span{font-size:13px;color:var(--mut)}
+.app em{font-style:normal;font-size:13px;font-weight:600;color:var(--c,var(--nav));margin-top:auto;padding-top:6px}
+.app i{font-style:normal;font-size:26px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:30px 0 8px}
+.bar h2{margin:0}
+select{font:15px Inter,sans-serif;padding:8px 12px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+select:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.grp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:600 20px/1.2 "Barlow Condensed",sans-serif;margin:0 0 10px;color:var(--hd)}
+.grp h3 a{font:600 13px Inter,sans-serif;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}
+.k{border:1px solid var(--line);border-radius:10px;padding:10px 12px;border-top:4px solid var(--nav);background:var(--bg)}
+.k small{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.k b{display:block;font:700 28px/1.1 "Barlow Condensed",sans-serif;margin:2px 0;font-variant-numeric:tabular-nums}
+.k span{font-size:12px;color:var(--mut);display:block}
+.k.ok{border-top-color:var(--ok)}.k.warn{border-top-color:var(--warn)}.k.bad{border-top-color:var(--bad)}
+.alerts{list-style:none;margin:0;padding:0}
+.alerts li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.alerts li:last-child{border-bottom:0}
+.alerts .ic{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#fff;background:var(--bad)}
+.alerts .ic.w{background:var(--warn)}.alerts .ic.o{background:var(--ok)}
+.empty{color:var(--mut);font-size:14px}
+.load{color:var(--mut);font-size:14px;padding:6px 0}
+footer{color:var(--mut);font-size:12px;text-align:center;padding:20px}
+iframe.hid{position:absolute;width:420px;height:800px;left:-9999px;top:0;border:0;visibility:hidden}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="../logo.png" alt="Logo">
+  <h1>Sistema de mantenimiento de equipos</h1>
+  <p>Pre-uso, órdenes de trabajo, inspecciones y combustible en un solo lugar, con un tablero gerencial que junta los indicadores de las cuatro apps.</p>
+</header>
+<main>
+  <h2>Aplicaciones</h2>
+  <div class="apps" id="apps"></div>
+
+  <div class="bar"><h2>Dashboard gerencial</h2><select id="per" aria-label="Periodo"><option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option></select></div>
+  <p class="load" id="load">Cargando datos de las apps…</p>
+
+  <div class="grp"><h3>Alertas para hoy<span></span></h3><ul class="alerts" id="al"><li class="empty">…</li></ul></div>
+  <div class="grp"><h3>Flota y mantenimiento <a href="../dashboard.html">Ver detalle →</a></h3><div class="kpis" id="gOT"></div></div>
+  <div class="grp"><h3>Operación · pre-uso de hoy <a href="" id="lnkPU">Ver detalle →</a></h3><div class="kpis" id="gPU"></div></div>
+  <div class="grp"><h3>Mano de obra · tareo <a href="../dashboard.html#tar">Ver detalle →</a></h3><div class="kpis" id="gTA"></div></div>
+  <div class="grp"><h3>Combustible <a href="../combustible/#kpis">Ver detalle →</a></h3><div class="kpis" id="gCB"></div></div>
+</main>
+<footer>MANTTO · DEMO — los datos de este tablero salen de las propias apps (modo demo: datos de ejemplo).</footer>
+
+<script>
+// Rutas de las apps (mismo dominio). Para otro proyecto solo se cambian aquí.
+const APPS={
+  preuso:{nombre:'Pre-uso digital',ico:'🚜',para:'Operadores y supervisores · checklist diario, aprobación y avisos de falla',url:'../../mantto-preuso-demo/',c:'#1f3b4d'},
+  ot:{nombre:'Órdenes de trabajo',ico:'🔧',para:'Mecánicos · OT con fotos y PDF, tiempo no productivo y cierre de turno',url:'../',c:'#1f6f8b'},
+  insp:{nombre:'Inspecciones',ico:'📋',para:'Técnicos · inspección mensual, de ingreso y desmovilización con checklist y fotos',url:'https://claude.ai/artifact/UNtpQRpzCuzVpuVGAsez3v',c:'#6b5b95'},
+  comb:{nombre:'Combustible',ico:'⛽',para:'Operador de cisterna · despachos con firma, stock y registro diario',url:'../combustible/',c:'#4b6f7f'}
+};
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('apps').innerHTML=Object.values(APPS).map(a=>'<a class="app" style="--c:'+a.c+'" href="'+a.url+'"'+(/^https?:/.test(a.url)?' target="_blank" rel="noopener"':'')+'><i aria-hidden="true">'+a.ico+'</i><b>'+esc(a.nombre)+'</b><span>'+esc(a.para)+'</span><em>Abrir →</em></a>').join('');
+$('lnkPU').href=APPS.preuso.url;
+
+// Cada app se carga oculta y se leen sus indicadores (mismo dominio, sin servidor extra)
+const frame=src=>new Promise(ok=>{const f=document.createElement('iframe');f.className='hid';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src=src;f.onload=()=>ok(f);f.onerror=()=>ok(null);document.body.appendChild(f);setTimeout(()=>ok(f),15000)});
+const wait=(fn,ms=12000)=>new Promise(ok=>{const t0=Date.now(),go=()=>{let v=null;try{v=fn()}catch(e){}if(v||Date.now()-t0>ms)ok(v);else setTimeout(go,150)};go()});
+const cards=root=>[...root.querySelectorAll('.k')].map(k=>({t:(k.querySelector('small')||{}).textContent||'',v:(k.querySelector('b')||{}).textContent||'',s:(k.querySelector('span')||{}).textContent||'',c:['ok','warn','bad'].find(x=>k.classList.contains(x))||''}));
+const pinta=(id,L)=>{$(id).innerHTML=L.length?L.map(x=>'<div class="k '+(x.c||'')+'"><small>'+esc(x.t)+'</small><b>'+esc(x.v)+'</b><span>'+esc(x.s)+'</span></div>').join(''):'<p class="empty">Sin datos (abre la app una vez para cargarla).</p>'};
+const pick=(L,words)=>words.map(w=>L.find(x=>x.t.toUpperCase().includes(w))).filter(Boolean);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let F={};
+async function cargar(){
+  const [fo,fc,fp]=await Promise.all([frame('../dashboard.html'),frame('../combustible/index.html'),frame(APPS.preuso.url+'index.html')]);
+  F.ot=fo&&(await wait(()=>fo.contentWindow.document.querySelector('#kRes .k')))?fo:null;
+  F.cb=fc&&(await wait(()=>typeof fc.contentWindow.ratios==='function'&&fc.contentWindow.eval('EQ.size')>0))?fc:null;
+  F.pu=fp&&(await wait(()=>typeof fp.contentWindow.demoDb==='function'))?fp:null;
+  $('load').hidden=true;pintar()}
+function pintar(){const dias=+$('per').value,hoy=new Date(),ini=new Date(hoy);ini.setDate(ini.getDate()-dias+1);const de=iso(ini),ha=iso(hoy),al=[];
+  // --- OT / mantenimiento y tareo ---
+  if(F.ot){const w=F.ot.contentWindow,d=w.document;try{const ps=d.getElementById('per');if(ps.value!==String(dias)){ps.value=String(dias);ps.dispatchEvent(new Event('change',{bubbles:true}))}}catch(e){}
+    const R=cards(d.getElementById('kRes')),C=cards(d.getElementById('kCon')),T=cards(d.getElementById('kTar'));
+    pinta('gOT',R.concat(pick(C,['N° DE FALLAS','DAÑO OPERACIONAL'])));
+    pinta('gTA',pick(T,['TIEMPO JUSTIFICADO','UTILIZACIÓN','HORAS SIN JUSTIFICAR','TURNOS SIN CERRAR']));
+    const sc=T.find(x=>/TURNOS SIN CERRAR/i.test(x.t));if(sc&&+sc.v>0)al.push(['bad','⏱',sc.v+' turno(s) de mecánicos sin cerrar: no pueden generar OT hasta cerrarlos.']);
+    const dm=R.find(x=>/DISPONIBILIDAD/i.test(x.t));if(dm&&dm.c==='bad')al.push(['bad','↓','Disponibilidad mecánica por debajo de la meta: '+dm.v+'.'])}
+  else pinta('gOT',[]);
+  // --- pre-uso (hoy) ---
+  let inop=[];
+  if(F.pu){try{const db=F.pu.contentWindow.demoDb(),P=db.rows('PREUSOS'),E=db.rows('EQUIPOS').filter(e=>String(e.estado).toUpperCase()!=='INACTIVO'),A=db.rows('AVISOS'),ab=A.filter(a=>!['ATENDIDO','ANULADO'].includes(String(a.estado).toUpperCase()));
+      const h=iso(hoy),Ph=P.filter(p=>p.fecha===h),conPU=new Set(Ph.map(p=>p.codigo)),pend=Ph.filter(p=>p.estado==='PENDIENTE').length,rech=P.filter(p=>p.fecha>=de&&p.estado==='RECHAZADO').length;
+      inop=ab.filter(a=>a.crit==='INOPERATIVO');const obs=ab.filter(a=>a.crit!=='INOPERATIVO'&&String(a.estado).toUpperCase()!=='BACKLOG'),bl=ab.filter(a=>String(a.estado).toUpperCase()==='BACKLOG'),pct=E.length?conPU.size/E.length:0;
+      pinta('gPU',[{t:'Equipos con pre-uso hoy',v:Math.round(pct*100)+'%',s:conPU.size+' de '+E.length+' equipos activos',c:pct>=0.9?'ok':pct>=0.7?'warn':'bad'},{t:'Pendientes de aprobación',v:pend,s:'esperando al supervisor',c:pend?'warn':'ok'},
+        {t:'Equipos inoperativos',v:inop.length,s:inop.slice(0,3).map(a=>a.codigo).join(', ')||'ninguno',c:inop.length?'bad':'ok'},{t:'Observaciones abiertas',v:obs.length,s:bl.length+' en backlog'},{t:'Pre-usos rechazados',v:rech,s:'en el periodo',c:rech?'warn':'ok'}]);
+      if(pct<0.9)al.push(['w','✎',(E.length-conPU.size)+' equipo(s) sin pre-uso hoy.']);inop.forEach(a=>al.push(['bad','⛔',a.codigo+' inoperativo desde el '+a.fecha.slice(8,10)+'/'+a.fecha.slice(5,7)+': '+String(a.desc||'').toLowerCase()+'.']))}catch(e){pinta('gPU',[])}}
+  else pinta('gPU',[]);
+  // --- combustible ---
+  if(F.cb){const w=F.cb.contentWindow,d=w.document;try{d.getElementById('kDe').value=de;d.getElementById('kHa').value=ha;w.pintarKpi()}catch(e){}
+    pinta('gCB',cards(d.getElementById('kK')));
+    try{const R=w.ratios(de,ha,''),tol=+(w.CFG.toleranciaRatio||0.1);R.filter(x=>x.dev!=null&&x.dev>tol).sort((a,b)=>b.costoExc-a.costoExc).slice(0,3).forEach(x=>al.push(['w','⛽',x.e.codigo+' '+x.e.equipo.toLowerCase()+' consume '+Math.round(x.dev*100)+'% más de lo esperado (S/ '+Math.round(x.costoExc).toLocaleString('es-PE')+' de exceso).']));
+      // cruce: equipo inoperativo (pre-uso) que recibió combustible después del aviso
+      const T=w.todos();inop.forEach(a=>{const dsp=T.filter(r=>r.tipo==='D'&&r.codigo===a.codigo&&r.fecha>=a.fecha);if(dsp.length)al.push(['bad','!',a.codigo+' está INOPERATIVO pero recibió '+dsp.reduce((s,r)=>s+r.galones,0)+' gal de combustible después del aviso. Revisar.'])});
+      const M=w.CIS.flatMap(c=>w.mediciones(c.codigo)).filter(m=>m.fecha>=de);const mm=M[M.length-1];if(mm&&mm.dif<-20)al.push(['bad','🛢','Último varillaje de '+mm.cisterna+': faltan '+Math.abs(Math.round(mm.dif))+' gal frente al stock teórico.'])}catch(e){}}
+  else pinta('gCB',[]);
+  $('al').innerHTML=al.length?al.map(a=>'<li><span class="ic '+(a[0]==='w'?'w':a[0]==='ok'?'o':'')+'" aria-hidden="true">'+a[1]+'</span><span>'+esc(a[2])+'</span></li>').join(''):'<li><span class="ic o">✓</span><span>Sin alertas.</span></li>'}
+$('per').onchange=pintar;
+cargar();
+</script>
+</body>
+</html>
