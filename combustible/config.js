@@ -18,6 +18,8 @@ window.CFG = {
   moneda: 'S/',
   precioGalon: 18.5,                   // precio por galón (para costos)
   toleranciaRatio: 0.10,               // desviación permitida antes de marcar en rojo (10 %)
+  alertaRatio: 0.20,                    // correo inmediato al supervisor si un despacho consume más de 20 % sobre el ratio esperado
+  faltanteVarillaje: 20,                // correo inmediato si el varillaje da un faltante mayor a estos galones
 
   // Cisternas que despachan: código, nombre, capacidad (gal) y stock inicial
   cisternas: [

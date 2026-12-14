@@ -13,11 +13,14 @@
  *   DESPACHOS   → la llena la app (un despacho por fila)
  *   INGRESOS    → recargas de la cisterna (la llena la app)
  *   MEDICIONES  → varillaje de la cisterna (la llena la app)
+ *   HISTORIAL   → correcciones de despachos: quién cambió qué, valor anterior, valor nuevo y motivo (la llena la app)
+ *   ALERTAS     → alertas enviadas por correo (consumo alto y faltante de varillaje)
  *   MASTER      → equipos: CODIGO, EQUIPO, UNIDAD (HR/KM), RATIO ESPERADO, CAPACIDAD TANQUE
  *                 (si está vacía, la app usa los equipos de config.js)
  * Las fotos de horómetros y las firmas se guardan en Drive, carpeta "COMBUSTIBLE_FOTOS".
  */
 const CARPETA_FOTOS = 'COMBUSTIBLE_FOTOS';
+const CORREO_SUPERVISOR = '';   // correo(s) que reciben las alertas inmediatas, separados por coma. Vacío = no envía.
 const CARPETA_ID = '';   // ID de una carpeta de Drive (vacío = crea COMBUSTIBLE_FOTOS)
 
 const COLS_D = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['TURNO', 'turno'], ['CISTERNA', 'cisterna'], ['DESPACHADOR', 'despachador'],
@@ -25,6 +28,9 @@ const COLS_D = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha']
   ['UBICACION', 'frente'], ['OBSERVACION', 'obs'], ['FOTO', 'foto_link'], ['FIRMA POR', 'firma_por'], ['FIRMA', 'firma_link'], ['ESTADO', 'estado']];
 const COLS_I = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['TURNO', 'turno'], ['CISTERNA', 'cisterna'], ['GALONES', 'galones'], ['DOCUMENTO', 'doc'], ['PROVEEDOR', 'proveedor'], ['ESTADO', 'estado']];
 const COLS_M = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['GALONES MEDIDOS', 'galones'], ['ESTADO', 'estado']];
+const COLS_H = ['FECHA HORA', 'ID', 'CODIGO', 'CAMPO', 'VALOR ANTERIOR', 'VALOR NUEVO', 'MOTIVO', 'CORREGIDO POR'];
+const COLS_A = ['FECHA HORA', 'TIPO', 'DETALLE', 'ENVIADO A'];
+const CAMPO_COL = { codigo: 'codigo', lectura: 'lectura', galones: 'galones', operador: 'operador', ubicacion: 'frente' };
 const COLS_MASTER = ['CODIGO', 'EQUIPO', 'UNIDAD', 'RATIO ESPERADO', 'CAPACIDAD TANQUE'];
 const TEXTO = ['fecha', 'hora'];
 const HOJAS = { despacho: ['DESPACHOS', COLS_D], ingreso: ['INGRESOS', COLS_I], medicion: ['MEDICIONES', COLS_M] };
@@ -33,6 +39,8 @@ function CONFIGURAR() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.values(HOJAS).forEach(h => hoja_(ss, h[0], h[1].map(c => c[0])));
   hoja_(ss, 'MASTER', COLS_MASTER);
+  hoja_(ss, 'HISTORIAL', COLS_H);
+  hoja_(ss, 'ALERTAS', COLS_A);
   DriveApp.getRootFolder();
 }
 
@@ -43,7 +51,7 @@ function doPost(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (d.accion === 'datos') {
     const L = (n, c) => leer_(hoja_(ss, n, c.map(x => x[0])), 20000).filter(o => String(o['ESTADO'] || '') !== 'ANULADO');
-    return json_({ ok: true, despachos: L('DESPACHOS', COLS_D), ingresos: L('INGRESOS', COLS_I), mediciones: L('MEDICIONES', COLS_M), master: leer_(hoja_(ss, 'MASTER', COLS_MASTER)) });
+    return json_({ ok: true, despachos: L('DESPACHOS', COLS_D), ingresos: L('INGRESOS', COLS_I), mediciones: L('MEDICIONES', COLS_M), historial: leer_(hoja_(ss, 'HISTORIAL', COLS_H), 5000), master: leer_(hoja_(ss, 'MASTER', COLS_MASTER)) });
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -55,6 +63,24 @@ function doPost(e) {
       }
       return json_({ ok: true });
     }
+    if (d.accion === 'editar') {
+      const sh = hoja_(ss, 'DESPACHOS', COLS_D.map(c => c[0])), f = buscar_(sh, d.id);
+      if (!f) return json_({ ok: false, error: 'Despacho no encontrado: ' + d.id });
+      const col = k => COLS_D.findIndex(c => c[1] === k) + 1, cod = sh.getRange(f, col('codigo')).getValue();
+      const hs = hoja_(ss, 'HISTORIAL', COLS_H), ahora = new Date();
+      (d.cambios || []).forEach(c => {
+        const k = CAMPO_COL[c.c];
+        if (!k) return;
+        sh.getRange(f, col(k)).setValue(c.d);
+        hs.appendRow([ahora, d.id, cod, String(c.c).toUpperCase(), c.a, c.d, d.motivo || '', d.por || '']);
+      });
+      if (d.equipo) sh.getRange(f, col('equipo')).setValue(d.equipo);
+      if (d.unidad) sh.getRange(f, col('unidad')).setValue(d.unidad);
+      sh.getRange(f, col('estado')).setValue('CORREGIDO');
+      return json_({ ok: true });
+    }
+    if (d.alerta) alerta_(ss, d.accion === 'medicion' ? 'VARILLAJE' : 'CONSUMO', d.alerta);
+    delete d.alerta;
     const h = HOJAS[d.accion];
     if (!h) return json_({ ok: false, error: 'Acción no válida' });
     if (d.accion === 'despacho' && d.foto) {
@@ -83,6 +109,13 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Correo inmediato al supervisor (consumo sobre el ratio o faltante de varillaje). Lo calcula la app al registrar.
+function alerta_(ss, tipo, texto) {
+  const para = String(CORREO_SUPERVISOR || '').trim();
+  try { if (para) MailApp.sendEmail(para, '⚠ Combustible · ' + (tipo === 'VARILLAJE' ? 'faltante de varillaje' : 'consumo sobre el ratio esperado'), texto + '\n\nRegistro automático de la app de combustible.'); } catch (e) {}
+  hoja_(ss, 'ALERTAS', COLS_A).appendRow([new Date(), tipo, texto, para || '(sin correo configurado)']);
 }
 
 function leer_(sh, max) {

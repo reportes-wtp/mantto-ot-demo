@@ -18,3 +18,9 @@ Todo se cambia en `config.js`: empresa, precio del galón, cisternas (capacidad 
 3. Implementar como aplicación web (Ejecutar como: Yo · Acceso: Cualquier persona) y pegar la URL `/exec` en `config.js` → `backend: { tipo: 'google', url: '…' }`.
 
 Hojas: DESPACHOS, INGRESOS, MEDICIONES y MASTER (opcional; si tiene equipos, reemplaza a los de config.js). Fotos en Drive, carpeta COMBUSTIBLE_FOTOS. Sin señal, los registros quedan en cola y se envían solos.
+
+## v1.4 · corrección con trazabilidad, alertas inmediatas y QR
+- **Corregir despacho:** en "Despachos de hoy" → Corregir. Pide el motivo y quién corrige; guarda el valor anterior y el nuevo (hoja HISTORIAL). El despacho queda marcado "✎ corregido" y la corrección sale en el PDF y en KPIs → Correcciones.
+- **Alertas inmediatas:** si un despacho consume más de `alertaRatio` (20 %) sobre el ratio esperado, o el varillaje da un faltante mayor a `faltanteVarillaje` (20 gal), se envía un correo a `CORREO_SUPERVISOR` (Apps Script) y queda en la hoja ALERTAS.
+- **QR por equipo:** Reporte → Stickers QR (PDF A4, 12 por hoja). En el despacho, el botón 📷 QR lee el sticker y llena el código. Con la cámara del celular, el QR abre la app con el equipo ya elegido.
+- Al actualizar el Apps Script: pegar el código nuevo, llenar `CORREO_SUPERVISOR`, ejecutar CONFIGURAR (crea HISTORIAL y ALERTAS) y publicar una nueva versión.

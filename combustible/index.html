@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="qrcode.min.js"></script>
 <script src="config.js"></script>
 <style>
 /* VOICE: herramienta de campo para el operador de la cisterna
@@ -75,6 +76,13 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 .cols+.cx{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:4px}
 .empty{color:var(--mut);font-size:14px}
 .sig{display:block;width:100%;height:130px;border:1px dashed var(--line);border-radius:8px;background:#fff;touch-action:none;margin-bottom:6px}
+dialog.dlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog.dlg::backdrop{background:rgba(10,20,25,.55)}
+.dlg .hd{background:var(--teal);color:#fff;padding:12px 16px;font:600 21px/1.2 "Barlow Condensed",sans-serif}
+.dlg .bd{padding:14px 16px;max-height:78vh;overflow:auto}
+.ed{display:inline-block;font-size:11px;font-weight:700;color:var(--warn);margin-left:4px}
+.qrv{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:10px}
+.eqrow{display:flex;gap:8px}.eqrow input{flex:1}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--line)}
 </style>
 </head>
@@ -101,7 +109,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
       <div><label for="dTu">Turno <b>*</b></label><select id="dTu"><option>DÍA</option><option>NOCHE</option></select></div>
       <div><label for="dCi">Cisterna <b>*</b></label><select id="dCi"></select></div>
       <div><label for="dDe">Despachador <b>*</b></label><select id="dDe"></select></div>
-      <div class="full"><label for="dEq">Equipo (código) <b>*</b></label><input type="text" id="dEq" list="eqList" placeholder="EJ. EX-01" autocomplete="off"><datalist id="eqList"></datalist><p class="hint" id="dEqI"></p></div>
+      <div class="full"><label for="dEq">Equipo (código) <b>*</b></label><div class="eqrow"><input type="text" id="dEq" list="eqList" placeholder="EJ. EX-01" autocomplete="off"><button class="btn" type="button" id="dQr" aria-label="Escanear el QR del equipo">📷 QR</button></div><datalist id="eqList"></datalist><p class="hint" id="dEqI"></p></div>
       <div><label for="dLe">Horómetro / kilometraje <b>*</b></label><input type="number" id="dLe" inputmode="decimal" step="0.1"></div>
       <div><label for="dGa">Galones despachados <b>*</b></label><input type="number" id="dGa" inputmode="decimal" step="0.1"></div>
       <div><label for="dOp">Operador del equipo <b>*</b></label><input type="text" id="dOp" placeholder="NOMBRE DEL OPERADOR"></div>
@@ -165,6 +173,10 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
     <div id="fdVer"></div>
     <canvas id="fdSig" class="sig" aria-label="Firma del despachador"></canvas>
     <div class="row"><button class="btn" type="button" id="fdC">Borrar</button><button class="btn pri" type="button" id="fdS" style="flex:1">Guardar mi firma</button></div><p class="msg" id="fdMsg"></p></div>
+  <div class="card" id="qrCard"><h2>Stickers QR de equipos</h2>
+    <p class="hint" style="margin-top:-6px">Imprime y pega un sticker en cada equipo. Con el botón 📷 QR del despacho el código se llena solo. Con la cámara del celular también abre la app con el equipo ya elegido.</p>
+    <div class="g" style="margin-top:8px"><div><label for="qEq">Equipos</label><select id="qEq"></select></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="qPdf" type="button" style="flex:1">Descargar stickers (PDF)</button></div><p class="msg" id="qMsg"></p></div>
 </section>
 
 <!-- ======================= KPIs ======================= -->
@@ -179,8 +191,29 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
   <div class="card"><h2>Detalle por equipo</h2><div class="tw" id="kT"></div></div>
   <div class="card"><h2>Galones despachados por día</h2><div id="kD"></div></div>
   <div class="card"><h2>Mediciones de cisterna (varillaje vs stock teórico)</h2><div class="tw" id="kM"></div></div>
+  <div class="card"><h2>Alertas enviadas al supervisor</h2><div class="tw" id="kA"></div></div>
+  <div class="card"><h2>Correcciones de despachos</h2><div class="tw" id="kC"></div></div>
 </section>
 </main>
+<dialog class="dlg" id="eDlg" aria-labelledby="eTit"><div class="hd" id="eTit">Corregir despacho</div><div class="bd">
+  <div class="info" id="eOrig"></div>
+  <div class="g" style="margin-top:12px">
+    <div class="full"><label for="eEq">Equipo (código)</label><input type="text" id="eEq" list="eqList" autocomplete="off"></div>
+    <div><label for="eLe">Horómetro / kilometraje</label><input type="number" id="eLe" step="0.1" inputmode="decimal"></div>
+    <div><label for="eGa">Galones</label><input type="number" id="eGa" step="0.1" inputmode="decimal"></div>
+    <div><label for="eOp">Operador del equipo</label><input type="text" id="eOp"></div>
+    <div><label for="eFr">Ubicación exacta</label><input type="text" id="eFr" list="frList"></div>
+    <div><label for="ePor">Corregido por <b>*</b></label><select id="ePor"></select></div>
+    <div class="full"><label for="eMo">Motivo de la corrección <b>*</b></label><input type="text" id="eMo" placeholder="EJ. ERROR DE DIGITACIÓN EN GALONES"></div>
+  </div>
+  <div id="eHist" style="margin-top:10px"></div>
+  <p class="msg" id="eMsg" role="status"></p>
+  <div class="row" style="margin-top:6px"><button class="btn" type="button" id="eNo">Cancelar</button><button class="btn pri" type="button" id="eOk" style="flex:1">Guardar corrección</button></div>
+</div></dialog>
+<dialog class="dlg" id="qDlg" aria-labelledby="qTit"><div class="hd" id="qTit">Escanear QR del equipo</div><div class="bd">
+  <video id="qV" class="qrv" playsinline muted></video><p class="hint" id="qH">Apunta la cámara al sticker QR del equipo.</p>
+  <div class="row" style="margin-top:10px"><button class="btn" type="button" id="qNo" style="flex:1">Cerrar</button></div>
+</div></dialog>
 
 <script>
 // Horas solo en bloques de 30 min (00:00 … 23:30). Cualquier valor se redondea a la media hora más cercana.
@@ -189,7 +222,7 @@ const r30=v=>{const m=String(v||'').match(/(\d{1,2}):(\d{2})/);if(!m)return '';c
   ids.forEach(id=>{const e=document.getElementById(id);if(!e)return;e.innerHTML=o;Object.defineProperty(e,'value',{get(){return d.get.call(e)},set(v){d.set.call(e,r30(v))},configurable:true})})})(['dHo','iHo','mHo']);
 </script>
 <script>
-const VER='v1.3',CFG=window.CFG||{},$=id=>document.getElementById(id),U=s=>String(s==null?'':s).toUpperCase().trim();
+const VER='v1.4',CFG=window.CFG||{},$=id=>document.getElementById(id),U=s=>String(s==null?'':s).toUpperCase().trim();
 const BK=(CFG.backend&&CFG.backend.tipo)||'demo',URL_=BK==='demo'?'':(CFG.backend.url||''),DEMO=BK==='demo'||!URL_;
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const J=k=>{try{return JSON.parse(store.get(k)||'[]')}catch(e){return[]}};
@@ -206,6 +239,7 @@ let EQ=new Map();
 function cargarEquipos(){EQ=new Map((CFG.equipos||[]).map(e=>[U(e[0]),{codigo:U(e[0]),equipo:U(e[1]),unidad:U(e[2])==='KM'?'KM':'HR',ratio:+e[3]||0,cap:+e[4]||0}]));
   if(!DEMO)J('cb_master').forEach(o=>{const c=U(o.CODIGO);if(c)EQ.set(c,{codigo:c,equipo:U(o.EQUIPO),unidad:U(o.UNIDAD)==='KM'?'KM':'HR',ratio:+o['RATIO ESPERADO']||0,cap:+o['CAPACIDAD TANQUE']||0})});
   $('eqList').innerHTML=[...EQ.values()].map(e=>'<option value="'+e.codigo+'">'+esc(e.equipo)+'</option>').join('');
+  $('qEq').innerHTML='<option value="">TODOS ('+EQ.size+')</option>'+[...EQ.keys()].sort().map(c=>'<option>'+c+'</option>').join('');
   $('kTi').innerHTML='<option value="">TODOS</option>'+[...new Set([...EQ.values()].map(e=>e.equipo))].sort().map(t=>'<option>'+esc(t)+'</option>').join('')+[...EQ.keys()].sort().map(c=>'<option>'+c+'</option>').join('')}
 
 // ---------------- datos (demo / base) ----------------
@@ -213,11 +247,21 @@ function cargarEquipos(){EQ=new Map((CFG.equipos||[]).map(e=>[U(e[0]),{codigo:U(
 let SEED=null;
 function seed(){if(SEED)return SEED;let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,out=[],ci=CIS[0]?CIS[0].codigo:'CC-01',hoy=new Date(),D=45;
   const hs=['07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'],ops=['JUAN PÉREZ','MARIO SALAS','ÓSCAR RÍOS','PEDRO QUISPE','HUGO TAPIA','RAÚL VEGA','LUIS CHÁVEZ'],des=CFG.despachadores||['DESPACHADOR'],fr=CFG.frentes||['CAMPO'];
-  const st=[...EQ.values()].map((e,i)=>({e,lv:e.cap*(0.5+rnd()*0.4),lec:e.unidad==='KM'?20000+Math.round(rnd()*60000):1000+Math.round(rnd()*8000),bias:[2,9,14].includes(i)?1.18+rnd()*0.15:0.88+rnd()*0.17,op:ops[i%ops.length],fr:fr[i%fr.length]}));
-  let stock=(CIS[0]&&CIS[0].stockInicial)||1800,id=0;
-  for(let d=D;d>=0;d--){const f=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-d),fe=iso(f);if(f.getDay()===0)continue;let iH=0;const day=[];
-    st.forEach(x=>{const e=x.e;if(rnd()<0.12)return;let uso,gas;if(e.unidad==='HR'){uso=Math.round((4+rnd()*6)*10)/10;gas=e.ratio*x.bias*uso}else{uso=Math.round(40+rnd()*170);gas=uso/(e.ratio/x.bias)}
-      x.lec=Math.round((x.lec+uso)*10)/10;x.lv-=gas;if(x.lv<e.cap*0.35||x.lv<0){const g=Math.round((e.cap-Math.max(0,x.lv))*2)/2;x.lv=e.cap;day.push({e,g,lec:x.lec,op:x.op,fr:x.fr})}});
+  // Demo: los horómetros siguen la misma serie que el demo de pre-uso (mismos equipos), para poder cruzar las dos apps.
+  const PUO='CF-01,EX-01,EX-02,EX-03,MN-01,RT-01,TR-01,MC-01,RD-01,RD-02,VQ-01,VQ-02,VQ-03,CS-01,CC-01,CL-01,CB-01,CR-01,CA-01,CG-01,CG-02,CM-01,CM-02,MB-01,MT-01,GT-01,GH-01,GR-01,ML-01,PT-01,GE-01,TI-01,VL-01,MD-01,MD-02,WH-01,FH-01,PB-01,MS-01,CP-01'.split(','),HOY0=['VQ-01','VQ-02','CS-01','EX-01','MN-01','RT-01','GE-01','CM-01'],R1=x=>Math.round(x*10)/10;
+  const st=[...EQ.values()].map((e,i)=>{const km=e.unidad==='KM',p=PUO.indexOf(e.codigo),use=[];
+    for(let d=0;d<=D;d++)use.push(p>=0&&d>=1&&d<=13?((p*7+d*3)%10>=8?0:(km?80+(p*13+d*7)%90:7+((p+d)%4))):d===0?(HOY0.includes(e.codigo)?(km?60:4):0):(rnd()<0.12?0:(km?Math.round(40+rnd()*170):R1(4+rnd()*6))));
+    const S=[];S[13]=p>=0?(km?12000+p*731:2400+p*97):(km?20000+Math.round(rnd()*60000):1000+Math.round(rnd()*8000));
+    for(let d=14;d<=D;d++)S[d]=R1(S[d-1]-use[d]);for(let d=12;d>=0;d--)S[d]=R1(S[d+1]+use[d+1]);
+    return{e,use,S,lv:e.cap*(0.5+rnd()*0.4),bias:[2,9,14].includes(i)?1.18+rnd()*0.15:0.88+rnd()*0.17,op:ops[i%ops.length],fr:fr[i%fr.length]}});
+  let stock=(CIS[0]&&CIS[0].stockInicial)||1800,id=0,typo=0,vq3=0;
+  for(let d=D;d>=0;d--){const f=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-d),fe=iso(f),dom=f.getDay()===0;let iH=0;const day=[];
+    st.forEach(x=>{const e=x.e,uso=x.use[d];if(!uso)return;x.lv-=e.unidad==='HR'?e.ratio*x.bias*uso:uso/(e.ratio/x.bias);
+      const forzar=e.codigo==='VQ-03'&&d===1&&!vq3,sinCarga=e.codigo==='CP-01'&&d<=12;   // CP-01: carga combustible fuera de la cisterna (caso para el cruce)
+      if(!sinCarga&&(forzar||(!dom&&(x.lv<e.cap*0.35||x.lv<0)))){const g=Math.round((e.cap-Math.max(0,x.lv))*2)/2;x.lv=e.cap;let lec=R1(x.S[d]+uso);
+        if(e.codigo==='CF-01'&&d>=2&&d<=6&&!typo){lec=R1(lec-30);typo=1}   // horómetro mal digitado (caso para el cruce)
+        if(e.codigo==='VQ-03'&&d<=2)vq3=1;if(g>0)day.push({e,g,lec,op:x.op,fr:x.fr})}});
+    if(d===2){const x=st.find(y=>y.e.codigo==='TR-01');if(x)day.push({e:x.e,g:35,lec:x.S[2],op:x.op,fr:x.fr})}   // despacho en un día sin pre-uso (caso para el cruce)
     day.forEach((y,k)=>{if(stock<y.g+60){out.push({id:'I'+(++id),tipo:'I',fecha:fe,hora:hs[Math.min(iH,hs.length-1)],turno:'DÍA',cisterna:ci,galones:2000,doc:'GR-'+(1000+id),proveedor:'GRIFO EL SOL'});stock+=2000;iH++}
       stock-=y.g;out.push({id:'D'+(++id),tipo:'D',fecha:fe,hora:hs[Math.min(iH+k,hs.length-1)],turno:'DÍA',cisterna:ci,despachador:Array.isArray(des[0])?U(des[0][0]):des[0],codigo:y.e.codigo,equipo:y.e.equipo,unidad:y.e.unidad,lectura:y.lec,galones:y.g,operador:y.op,frente:y.fr,obs:''})});
     if(f.getDay()===6&&d>0){const dif=d===13?-38:Math.round((rnd()*8-5)*2)/2;out.push({id:'M'+(++id),tipo:'M',fecha:fe,hora:'17:00',cisterna:ci,galones:Math.round((stock+dif)*2)/2});stock+=dif}}
@@ -226,11 +270,12 @@ function srvRows(){const c=(()=>{try{return JSON.parse(store.get('cb_srv')||'{}'
   return (c.despachos||[]).map(o=>({id:G(o,'ID'),tipo:'D',fecha:FD(G(o,'FECHA')),hora:HM(G(o,'HORA')),turno:U(G(o,'TURNO'))||turnoDe(HM(G(o,'HORA'))),cisterna:U(G(o,'CISTERNA')),despachador:U(G(o,'DESPACHADOR')),codigo:U(G(o,'CODIGO')),equipo:U(G(o,'EQUIPO')),unidad:U(G(o,'UNIDAD')),lectura:+G(o,'LECTURA')||0,galones:+G(o,'GALONES')||0,operador:U(G(o,'OPERADOR')),frente:U(G(o,'UBICACION')||G(o,'FRENTE')),obs:G(o,'OBSERVACION'),foto_link:G(o,'FOTO'),firma_por:U(G(o,'FIRMA POR'))}))
     .concat((c.ingresos||[]).map(o=>({id:G(o,'ID'),tipo:'I',fecha:FD(G(o,'FECHA')),hora:HM(G(o,'HORA')),turno:U(G(o,'TURNO'))||turnoDe(HM(G(o,'HORA'))),cisterna:U(G(o,'CISTERNA')),galones:+G(o,'GALONES')||0,doc:G(o,'DOCUMENTO'),proveedor:G(o,'PROVEEDOR')})))
     .concat((c.mediciones||[]).map(o=>({id:G(o,'ID'),tipo:'M',fecha:FD(G(o,'FECHA')),hora:HM(G(o,'HORA')),cisterna:U(G(o,'CISTERNA')),galones:+G(o,'GALONES MEDIDOS')||0})))}
-function todos(){const m=new Map();(DEMO?seed():srvRows()).concat(J('cb_db')).forEach(r=>{if(r&&r.id&&!r.anulado)m.set(r.id,r)});J('cb_db').forEach(r=>{if(r.anulado)m.delete(r.id)});return[...m.values()].sort((a,b)=>TS(a)<TS(b)?-1:TS(a)>TS(b)?1:0)}
+function histSrv(){const c=(()=>{try{return JSON.parse(store.get('cb_srv')||'{}')}catch(e){return{}}})(),m=new Map();(c.historial||[]).forEach(o=>{const id=String(o['ID']||'');if(!id)return;if(!m.has(id))m.set(id,[]);m.get(id).push({ts:String(o['FECHA HORA']||''),por:o['CORREGIDO POR']||'',motivo:o['MOTIVO']||'',cambios:[{c:String(o['CAMPO']||'').toLowerCase(),a:o['VALOR ANTERIOR'],d:o['VALOR NUEVO']}]})});return m}
+function todos(){const m=new Map(),H=DEMO?null:histSrv();(DEMO?seed():srvRows().map(r=>H.has(r.id)?{...r,hist:H.get(r.id),editado:true}:r)).concat(J('cb_db')).forEach(r=>{if(r&&r.id&&!r.anulado)m.set(r.id,r)});J('cb_db').forEach(r=>{if(r.anulado)m.delete(r.id)});return[...m.values()].sort((a,b)=>TS(a)<TS(b)?-1:TS(a)>TS(b)?1:0)}
 
 // ---------------- envío a la base (con cola sin señal) ----------------
 async function send(p){if(DEMO)return true;try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify(p)});const j=await r.json();return !!(j&&j.ok)}catch(e){return false}}
-function queue(p){const q=J('cb_q').filter(x=>x.id!==p.id);q.push(p);store.set('cb_q',JSON.stringify(q))}
+function queue(p){const q=J('cb_q').filter(x=>p.accion==='editar'||!(x.id===p.id&&x.accion===p.accion));q.push(p);store.set('cb_q',JSON.stringify(q))}
 async function flush(){if(DEMO||!navigator.onLine)return;const q=J('cb_q');if(!q.length)return;const rest=[];for(const p of q){if(!(await send(p)))rest.push(p)}store.set('cb_q',JSON.stringify(rest));if(rest.length<q.length)await bajar()}
 async function bajar(){if(DEMO||!navigator.onLine)return;try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify({accion:'datos'})});const j=await r.json();if(j&&j.ok){store.set('cb_srv',JSON.stringify(j));if(j.master&&j.master.length){store.set('cb_master',JSON.stringify(j.master));cargarEquipos()}pintarTodo()}}catch(e){}}
 addEventListener('online',flush);
@@ -289,7 +334,7 @@ function dEstado(){const cod=U($('dEq').value),e=EQ.get(cod),lec=+$('dLe').value
     else{L.push('Trabajó <b>'+n1(dl)+' '+un+'</b> desde el último abastecimiento.');
       if(g&&dl>0){const real=e.unidad==='KM'?dl/g:g/dl,dev=e.ratio?(e.unidad==='KM'?(e.ratio-real)/e.ratio:(real-e.ratio)/e.ratio):null;
         L.push('Ratio de este abastecimiento: <b>'+n2(real)+' '+(e.unidad==='KM'?'km/gal':'gal/h')+'</b> (esperado '+e.ratio+')'+(dev!=null?' · '+(dev>TOL?'<span class="c-bad">consume '+pct(dev).replace('+','')+' más de lo esperado</span>':'<span class="c-ok">dentro de lo esperado</span>'):''));
-        if(dev!=null&&dev>TOL&&cls==='ok')cls='warn'}
+        r.real=real;r.dev=dev;r.dl=dl;if(dev!=null&&dev>TOL&&cls==='ok')cls='warn'}
       if(e.unidad==='HR'&&u&&dl>24*Math.max(1,(new Date($('dFe').value)-new Date(u.fecha))/864e5+1)){cls='warn';r.warns.push('Horas trabajadas muy altas para el tiempo transcurrido.');L.push('⚠ Revisa la lectura: '+n1(dl)+' h es mucho para el tiempo transcurrido.')}}}
   if(g&&e.cap&&g>e.cap*1.05){cls='bad';r.errs.push('Los galones ('+n1(g)+') superan la capacidad del tanque ('+e.cap+' gal).');L.push('⛔ Supera la capacidad del tanque ('+e.cap+' gal).')}
   const sc=stockHasta($('dCi').value,ts);if(g&&g>sc+5){cls='bad';r.errs.push('La cisterna solo tiene '+n1(sc)+' gal según el stock. Registra primero el ingreso.');L.push('⛔ Stock insuficiente en la cisterna ('+n1(sc)+' gal).')}
@@ -306,11 +351,13 @@ $('dSave').onclick=async()=>{const st=dEstado();
   const menor=st.errs.find(x=>/menor/.test(x));if(menor&&!U($('dOb').value))return bad('dOb',menor);
   const otro=st.errs.find(x=>!/menor/.test(x));if(otro)return bad('dGa',otro);
   const rec={id:'D-'+Date.now().toString(36).toUpperCase(),tipo:'D',registro:new Date().toISOString(),fecha:$('dFe').value,hora:$('dHo').value,turno:$('dTu').value,cisterna:$('dCi').value,despachador:$('dDe').value,codigo:st.cod,equipo:st.e.equipo,unidad:st.e.unidad,lectura:st.lec,galones:st.g,operador:U($('dOp').value),frente:U($('dFr').value),obs:U($('dOb').value),firma_por:porD?'DESPACHADOR':'OPERADOR'};const FIRMA=porD?null:SIG.toDataURL('image/png');
+  if(st.dev!=null&&st.dev>ALR)rec.alerta=rec.codigo+' '+rec.equipo+' consumió '+Math.round(st.dev*100)+'% más de lo esperado: '+n2(st.real)+' '+(st.e.unidad==='KM'?'km/gal':'gal/h')+' (esperado '+st.e.ratio+'). Despacho de '+n1(rec.galones)+' gal el '+fmtC(rec.fecha)+' a las '+rec.hora+' · '+n1(st.dl)+' '+(st.e.unidad==='KM'?'km':'h')+' desde el abastecimiento anterior · operador '+rec.operador+' · despachador '+rec.despachador+'.';
   $('dSave').disabled=true;if(FIRMA)await fotoSet(rec.id+'_f',FIRMA);const r=await guardar(rec,FOTO,FIRMA);$('dSave').disabled=false;
-  msg('dMsg','✓ Despacho registrado: '+rec.codigo+' · '+n1(rec.galones)+' gal'+(r==='demo'?' (modo demo: queda en este celular)':r==='cola'?' (sin señal: se enviará solo)':' · guardado en la base'),'ok');
+  msg('dMsg','✓ Despacho registrado: '+rec.codigo+' · '+n1(rec.galones)+' gal'+(r==='demo'?' (modo demo: queda en este celular)':r==='cola'?' (sin señal: se enviará solo)':' · guardado en la base')+(rec.alerta?' · ⚠ Consumo alto: '+(DEMO?'en producción se avisa al supervisor por correo.':'se avisó al supervisor por correo.'):''),rec.alerta?'err':'ok');if(rec.alerta)alertaLog('CONSUMO',rec.alerta);
   ['dEq','dLe','dGa','dOp','dOb'].forEach(k=>$(k).value='');FOTO=null;sigInit();$('dPh').hidden=true;$('dFo').value='';$('dEqI').textContent='';$('dCalc').innerHTML='';pintarHoy()};
 function pintarHoy(){const f=$('dFe').value||today(),ci=$('dCi').value,L=todos().filter(r=>r.tipo==='D'&&r.fecha===f&&r.cisterna===ci),mine=new Set(J('cb_db').map(r=>r.id));
-  $('dHoy').innerHTML=L.length?'<div class="tw"><table class="tbl"><tr><th>Hora</th><th>Equipo</th><th class="n">Lectura</th><th class="n">Galones</th><th>Operador</th><th></th></tr>'+L.map(r=>'<tr><td>'+r.hora+'</td><td>'+esc(r.codigo)+'</td><td class="n">'+n1(r.lectura)+' '+r.unidad+'</td><td class="n">'+n1(r.galones)+'</td><td>'+esc(r.operador)+'</td><td>'+(mine.has(r.id)?'<button class="btn sm" data-an="'+r.id+'">Anular</button>':'')+'</td></tr>').join('')+'<tr class="tot"><td colspan="3">Total '+L.length+' despachos</td><td class="n">'+n1(L.reduce((a,r)=>a+r.galones,0))+'</td><td colspan="2"></td></tr></table></div>':'<p class="empty">Aún no hay despachos en esta fecha.</p>';
+  $('dHoy').innerHTML=L.length?'<div class="tw"><table class="tbl"><tr><th>Hora</th><th>Equipo</th><th class="n">Lectura</th><th class="n">Galones</th><th>Operador</th><th></th></tr>'+L.map(r=>'<tr><td>'+r.hora+'</td><td>'+esc(r.codigo)+(r.editado?'<span class="ed" title="Corregido">✎ corregido</span>':'')+'</td><td class="n">'+n1(r.lectura)+' '+r.unidad+'</td><td class="n">'+n1(r.galones)+'</td><td>'+esc(r.operador)+'</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ed="'+r.id+'">Corregir</button>'+(mine.has(r.id)?'<button class="btn sm" data-an="'+r.id+'">Anular</button>':'')+'</div></td></tr>').join('')+'<tr class="tot"><td colspan="3">Total '+L.length+' despachos</td><td class="n">'+n1(L.reduce((a,r)=>a+r.galones,0))+'</td><td colspan="2"></td></tr></table></div>':'<p class="empty">Aún no hay despachos en esta fecha.</p>';
+  $('dHoy').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>editar(b.dataset.ed));
   $('dHoy').querySelectorAll('[data-an]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Anular este despacho?'))return;const L2=J('cb_db').map(r=>r.id===b.dataset.an?{...r,anulado:true}:r);store.set('cb_db',JSON.stringify(L2));if(!DEMO){const p={accion:'anular',id:b.dataset.an};if(!(await send(p)))queue(p)}pintarHoy()})}
 $('dFe').addEventListener('change',pintarHoy);$('dCi').addEventListener('change',pintarHoy);
 
@@ -327,7 +374,8 @@ $('iSave').onclick=async()=>{const g=+$('iGa').value,ci=$('sCi').value,c=CIS.fin
   const r=await guardar(rec);msg('iMsg','✓ Ingreso registrado: +'+n1(g)+' gal'+(r==='cola'?' (sin señal: se enviará solo)':''),'ok');['iGa','iDo','iPr'].forEach(k=>$(k).value='');pintarStock()};
 $('mSave').onclick=async()=>{const g=+$('mGa').value,ci=$('sCi').value;if(!(g>=0)||$('mGa').value==='')return msg('mMsg','Faltan los galones medidos.','err');if(!$('mHo').value)return msg('mMsg','Falta la hora.','err');
   const rec={id:'M-'+Date.now().toString(36).toUpperCase(),tipo:'M',registro:new Date().toISOString(),fecha:$('mFe').value||today(),hora:$('mHo').value,cisterna:ci,galones:g};
-  const r=await guardar(rec);const M=mediciones(ci),um=M.find(x=>x.id===rec.id);msg('mMsg','✓ Medición registrada'+(um?' · diferencia '+(um.dif>0?'+':'')+n1(um.dif)+' gal frente al teórico':'')+(r==='cola'?' (sin señal: se enviará sola)':''),um&&Math.abs(um.dif)>20?'err':'ok');$('mGa').value='';pintarStock()};
+  const teo=stockHasta(ci,TS(rec)),dif0=g-teo;if(dif0<-FALT)rec.alerta='Faltante de varillaje en '+ci+': medido '+n1(g)+' gal vs teórico '+n1(teo)+' gal (faltan '+n1(-dif0)+' gal) el '+fmtC(rec.fecha)+' a las '+rec.hora+'. Revisar fugas o despachos no registrados.';
+  const r=await guardar(rec);if(rec.alerta)alertaLog('VARILLAJE',rec.alerta);const M=mediciones(ci),um=M.find(x=>x.id===rec.id);msg('mMsg','✓ Medición registrada'+(um?' · diferencia '+(um.dif>0?'+':'')+n1(um.dif)+' gal frente al teórico':'')+(r==='cola'?' (sin señal: se enviará sola)':'')+(rec.alerta?' · ⚠ Faltante: '+(DEMO?'en producción se avisa al supervisor por correo.':'se avisó al supervisor por correo.'):''),um&&Math.abs(um.dif)>20?'err':'ok');$('mGa').value='';pintarStock()};
 
 // ---------------- REPORTE DIARIO ----------------
 const sigDia=f=>{const d=new Date(f+'T12:00');d.setDate(d.getDate()+1);return iso(d)},tuDe=r=>r.turno||turnoDe(r.hora);
@@ -379,6 +427,7 @@ $('rPdf').onclick=async()=>{const f=$('rFe').value||today(),ci=$('rCi').value,tu
     const ys=y;[['STOCK INICIAL',R.ini],['ABASTECIMIENTO EN GRIFO',R.ing],['TOTAL ABASTECIDO',R.des],['STOCK FINAL',R.fin]].forEach(p=>{cell(5,5,y,14,p[0],{b:1,l:1,fs:5.8,ml:2});cell(6,6,y,14,'');cell(7,7,y,14,last?n1(p[1]):'',{fs:7,b:1});cell(8,8,y,14,'');y+=14});
     doc.setFontSize(6);doc.setFont('helvetica','normal');doc.text('Stock inicial: '+R.orig.replace('Viene del','viene del')+'.',M+1,ys+10);
     if(last&&R.M.length){doc.setFontSize(6);doc.setFont('helvetica','normal');R.M.forEach((m,i)=>doc.text('Varillaje '+m.hora+': medido '+n1(m.galones)+' gal / teórico '+n1(m.teorico)+' gal / dif. '+(m.dif>0?'+':'')+n1(m.dif)+' gal',M+1,ys+19+i*9))}
+    const CR=R.D.filter(r=>r.hist&&r.hist.length);if(last&&CR.length){doc.setFontSize(6);doc.setFont('helvetica','normal');const L2=CR.flatMap(r=>r.hist.map(h=>r.codigo+': '+h.cambios.map(c=>CN(c.c)+' '+c.a+' > '+c.d).join(', ')+' ('+String(h.motivo).toLowerCase()+')')),y0=ys+19+R.M.length*9;L2.slice(0,Math.max(0,4-R.M.length)).forEach((t,i)=>doc.text(doc.splitTextToSize('Corregido '+t,X[5]-M-6)[0],M+1,y0+i*9))}
     y+=34;const fdes=await fotoGet(fdKey(dp.n));if(fdes){const sz=await imgSize(fdes);if(sz){const s2=Math.min(110/sz[0],30/sz[1]);try{doc.addImage(fdes,'PNG',PW/2-60+60-sz[0]*s2/2,y-2-sz[1]*s2,sz[0]*s2,sz[1]*s2)}catch(e){}}}
     [['FIRMA DEL OPERADOR',M+20],['FIRMA DEL DESPACHADOR',PW/2-60],['FIRMA DEL SUPERVISOR',PW-M-140]].forEach(p=>{doc.setLineWidth(0.5);doc.line(p[1],y,p[1]+120,y);doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.text(p[0],p[1]+60,y+9,{align:'center'})})}
   if($('rFotos').checked){const F=[];for(const r of R.D){const d=await fotoGet(r.id);if(d)F.push([r,d])}
@@ -411,14 +460,79 @@ function pintarKpi(){const de=$('kDe').value,ha=$('kHa').value,fi=$('kTi').value
     '<tr class="tot"><td colspan="3">Total</td><td class="n">'+n1(tg)+'</td><td colspan="4"></td><td class="n">'+Math.round(tc).toLocaleString('es-PE')+'</td><td class="n">'+Math.round(te).toLocaleString('es-PE')+'</td></tr></table><p class="hint">Desviación: cuánto combustible más (+) o menos (−) del esperado consumió el equipo para el trabajo que hizo. Rojo si pasa de '+Math.round(TOL*100)+'%.</p>':'<p class="empty">Sin despachos en el periodo.</p>';
   const dias=[];for(let d=new Date(de+'T00:00');iso(d)<=ha;d.setDate(d.getDate()+1))dias.push(iso(d));const gd=new Map(dias.map(d=>[d,0]));todos().forEach(r=>{if(r.tipo==='D'&&gd.has(r.fecha)&&(!fi||fi===r.codigo||fi===r.equipo))gd.set(r.fecha,gd.get(r.fecha)+r.galones)});
   const mx=Math.max(1,...gd.values());$('kD').innerHTML='<div class="cols">'+[...gd].map(([d,g])=>'<i title="'+fmtC(d)+': '+n1(g)+' gal" style="height:'+(g/mx*100)+'%"></i>').join('')+'</div><div class="cx"><span>'+fmtC(de)+'</span><span>máx. '+n1(mx)+' gal/día</span><span>'+fmtC(ha)+'</span></div>';
-  $('kM').innerHTML=M.length?'<table class="tbl"><tr><th>Fecha</th><th>Cisterna</th><th class="n">Medido</th><th class="n">Teórico</th><th class="n">Diferencia</th></tr>'+M.map(m=>'<tr><td>'+fmtC(m.fecha)+' '+m.hora+'</td><td>'+esc(m.cisterna)+'</td><td class="n">'+n1(m.galones)+'</td><td class="n">'+n1(m.teorico)+'</td><td class="n '+(m.dif<-20?'c-bad':Math.abs(m.dif)>8?'c-warn':'c-ok')+'">'+(m.dif>0?'+':'')+n1(m.dif)+'</td></tr>').join('')+'</table>':'<p class="empty">Sin mediciones en el periodo.</p>'}
+  $('kM').innerHTML=M.length?'<table class="tbl"><tr><th>Fecha</th><th>Cisterna</th><th class="n">Medido</th><th class="n">Teórico</th><th class="n">Diferencia</th></tr>'+M.map(m=>'<tr><td>'+fmtC(m.fecha)+' '+m.hora+'</td><td>'+esc(m.cisterna)+'</td><td class="n">'+n1(m.galones)+'</td><td class="n">'+n1(m.teorico)+'</td><td class="n '+(m.dif<-20?'c-bad':Math.abs(m.dif)>8?'c-warn':'c-ok')+'">'+(m.dif>0?'+':'')+n1(m.dif)+'</td></tr>').join('')+'</table>':'<p class="empty">Sin mediciones en el periodo.</p>';
+  const AL=J('cb_alertas').filter(a=>a.fecha>=de&&a.fecha<=ha).reverse();$('kA').innerHTML=(AL.length?'<table class="tbl"><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th></tr>'+AL.map(a=>'<tr><td>'+fmtC(a.fecha)+' '+a.hora+'</td><td>'+esc(a.tipo)+'</td><td style="white-space:normal">'+esc(a.texto)+'</td></tr>').join('')+'</table>':'<p class="empty">Sin alertas en el periodo.</p>')+'<p class="hint">Se envía un correo al supervisor en el momento si un despacho consume más de '+Math.round(ALR*100)+'% sobre el ratio esperado o si el varillaje da un faltante de más de '+FALT+' gal.'+(DEMO?' En el demo solo se registran aquí.':'')+'</p>';
+  const HC=todos().filter(r=>r.tipo==='D'&&r.hist&&r.hist.length).flatMap(r=>r.hist.map(h=>({r,h}))).filter(x=>String(x.h.ts).slice(0,10)>=de&&String(x.h.ts).slice(0,10)<=ha).sort((a,b)=>a.h.ts<b.h.ts?1:-1);
+  $('kC').innerHTML=HC.length?'<table class="tbl"><tr><th>Corregido</th><th>Despacho</th><th>Equipo</th><th>Cambio</th><th>Motivo</th><th>Por</th></tr>'+HC.map(x=>'<tr><td>'+fmtC(String(x.h.ts).slice(0,10))+' '+String(x.h.ts).slice(11,16)+'</td><td>'+fmtC(x.r.fecha)+' '+x.r.hora+'</td><td>'+esc(x.r.codigo)+'</td><td style="white-space:normal">'+x.h.cambios.map(c=>esc(CN(c.c))+': <s>'+esc(c.a)+'</s> → <b>'+esc(c.d)+'</b>').join('<br>')+'</td><td style="white-space:normal">'+esc(x.h.motivo)+'</td><td>'+esc(x.h.por)+'</td></tr>').join('')+'</table>':'<p class="empty">Sin correcciones en el periodo.</p>'}
 ['kDe','kHa','kTi'].forEach(k=>$(k).addEventListener('change',pintarKpi));
+
+// ---------------- alertas inmediatas ----------------
+const ALR=+CFG.alertaRatio||0.2,FALT=+CFG.faltanteVarillaje||20;
+function alertaLog(tipo,texto){const L=J('cb_alertas'),d=new Date();L.push({fecha:iso(d),hora:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),tipo,texto});store.set('cb_alertas',JSON.stringify(L.slice(-200)))}
+
+// ---------------- corregir despacho (con trazabilidad) ----------------
+let ED=null;const CN=c=>({codigo:'equipo',lectura:'horómetro/km',galones:'galones',operador:'operador',ubicacion:'ubicación'}[c]||c);
+$('ePor').innerHTML=DESP.map(d=>'<option>'+esc(d.n)+'</option>').join('');
+function editar(id){const r=todos().find(x=>x.id===id);if(!r)return;ED=r;
+  $('eOrig').innerHTML='Despacho del <b>'+fmtC(r.fecha)+' '+r.hora+'</b> · '+esc(r.codigo)+' '+esc(r.equipo)+' · '+n1(r.lectura)+' '+r.unidad+' · <b>'+n1(r.galones)+' gal</b> · '+esc(r.operador);
+  $('eEq').value=r.codigo;$('eLe').value=r.lectura;$('eGa').value=r.galones;$('eOp').value=r.operador||'';$('eFr').value=r.frente||'';$('eMo').value='';$('ePor').value=$('dDe').value||r.despachador||'';msg('eMsg','');
+  $('eHist').innerHTML=r.hist&&r.hist.length?'<p class="hint"><b>Correcciones anteriores</b></p>'+r.hist.map(h=>'<p class="hint">'+fmtC(String(h.ts).slice(0,10))+' '+String(h.ts).slice(11,16)+' · '+esc(h.por)+': '+h.cambios.map(c=>esc(CN(c.c))+' '+esc(c.a)+' → '+esc(c.d)).join(', ')+' · '+esc(h.motivo)+'</p>').join(''):'';
+  $('eDlg').showModal()}
+$('eNo').onclick=()=>$('eDlg').close();
+$('eOk').onclick=async()=>{const r=ED;if(!r)return;const em=t=>msg('eMsg',t,'err');
+  const cod=U($('eEq').value),e=EQ.get(cod),lec=+$('eLe').value,g=+$('eGa').value,op=U($('eOp').value),fr=U($('eFr').value),mo=U($('eMo').value),por=$('ePor').value;
+  if(!e)return em('El código '+cod+' no está en la lista de equipos.');if(!(lec>0))return em('Falta el horómetro / kilometraje.');if(!(g>0))return em('Faltan los galones.');
+  if(e.cap&&g>e.cap*1.05)return em('Los galones ('+n1(g)+') superan la capacidad del tanque ('+e.cap+' gal).');
+  if(lec!==r.lectura||cod!==r.codigo){const D=todos().filter(x=>x.tipo==='D'&&x.codigo===cod&&x.id!==r.id),ant=D.filter(x=>TS(x)<TS(r)).pop(),sig=D.find(x=>TS(x)>TS(r));
+    if(ant&&lec<ant.lectura)return em('La lectura no puede ser menor que la del despacho anterior de '+cod+' ('+n1(ant.lectura)+' el '+fmtC(ant.fecha)+').');
+    if(sig&&lec>sig.lectura)return em('La lectura no puede ser mayor que la del despacho siguiente de '+cod+' ('+n1(sig.lectura)+' el '+fmtC(sig.fecha)+').')}
+  const C=[];[['codigo',r.codigo,cod],['lectura',r.lectura,lec],['galones',r.galones,g],['operador',r.operador||'',op],['ubicacion',r.frente||'',fr]].forEach(([c,a,d])=>{if(String(a)!==String(d))C.push({c,a,d})});
+  if(!C.length)return em('No cambiaste ningún dato.');if(mo.length<5)return em('Escribe el motivo de la corrección.');
+  const h={ts:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T',' '),por,motivo:mo,cambios:C};
+  const nr={...r,codigo:cod,equipo:e.equipo,unidad:e.unidad,lectura:lec,galones:g,operador:op,frente:fr,editado:true,hist:(r.hist||[]).concat([h])};
+  const L=J('cb_db').filter(x=>x.id!==r.id);L.push(nr);store.set('cb_db',JSON.stringify(L));
+  if(!DEMO){const p={accion:'editar',id:r.id,por,motivo:mo,cambios:C,equipo:e.equipo,unidad:e.unidad};if(!(await send(p)))queue(p)}
+  $('eDlg').close();msg('dMsg','✓ Despacho corregido: '+C.map(c=>CN(c.c)+' '+c.a+' → '+c.d).join(', ')+'. Queda registrado quién lo cambió y por qué.','ok');pintarTodo()};
+
+// ---------------- QR por equipo ----------------
+const QBASE=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const qrCod=t=>{t=String(t||'').trim();let m=t.match(/[?&]eq=([^&#]+)/i);if(m)t=decodeURIComponent(m[1]);t=U(t.replace(/^EQ:/i,''));return EQ.has(t)?t:''};
+function ponerEquipo(c){$('dEq').value=c;dEstado();msg('dMsg','✓ Equipo '+c+' leído del QR.','ok');$('dLe').focus()}
+let QS=null,QT=0;
+function qStop(){if(QS){QS.getTracks().forEach(t=>t.stop());QS=null}clearTimeout(QT);$('qV').srcObject=null}
+$('qNo').onclick=()=>$('qDlg').close();$('qDlg').addEventListener('close',qStop);
+const jsqrLib=()=>window.jsQR?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='jsqr.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+$('dQr').onclick=async()=>{$('qH').textContent='Apunta la cámara al sticker QR del equipo.';$('qDlg').showModal();
+  try{QS=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){$('qH').textContent='No se pudo abrir la cámara. Revisa el permiso de cámara del navegador o escribe el código.';return}
+  const v=$('qV');v.srcObject=QS;await v.play().catch(()=>{});
+  let det=null;try{if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))det=new BarcodeDetector({formats:['qr_code']})}catch(e){}
+  if(!det)await jsqrLib().catch(()=>{});
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  const tick=async()=>{if(!QS)return;let txt='';
+    try{if(v.readyState>=2){if(det){const r=await det.detect(v);if(r[0])txt=r[0].rawValue}else if(window.jsQR){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);const r=jsQR(cx.getImageData(0,0,w,h).data,w,h);if(r)txt=r.data}}}catch(e){}
+    if(txt){const c=qrCod(txt);if(c){$('qDlg').close();ponerEquipo(c);return}$('qH').textContent='Ese QR no es de un equipo de la lista ('+txt.slice(0,40)+').'}
+    QT=setTimeout(tick,180)};tick()};
+function qrPdf(){const sel=$('qEq').value,L=[...EQ.values()].filter(e=>!sel||e.codigo===sel||e.equipo===sel);if(!L.length)return msg('qMsg','No hay equipos.','err');
+  const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),cols=3,rows=4,W=60,H=66,mx=(210-cols*W)/(cols+1),my=(297-rows*H)/(rows+1);
+  L.forEach((e,i)=>{if(i&&i%(cols*rows)===0)doc.addPage();const k=i%(cols*rows),x=mx+(k%cols)*(W+mx),y=my+Math.floor(k/cols)*(H+my);
+    doc.setDrawColor(150);doc.setLineDashPattern([1.5,1.5],0);doc.roundedRect(x,y,W,H,3,3);doc.setLineDashPattern([],0);
+    const q=qrcode(0,'M');q.addData(QBASE()+'?eq='+encodeURIComponent(e.codigo));q.make();const n=q.getModuleCount(),S=40,c=S/n,x0=x+(W-S)/2,y0=y+5;doc.setFillColor(0,0,0);
+    for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(q.isDark(r,cc))doc.rect(x0+cc*c,y0+r*c,c+0.02,c+0.02,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(e.codigo,x+W/2,y+53,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.text(doc.splitTextToSize(e.equipo,W-6)[0],x+W/2,y+58,{align:'center'});
+    doc.setFontSize(6);doc.setTextColor(110);doc.text((CFG.empresa||'')+' · Combustible',x+W/2,y+62.5,{align:'center'});doc.setTextColor(0)});
+  const name='STICKERS_QR_EQUIPOS'+(sel?'_'+sel.replace(/[^A-Z0-9-]/g,''):'')+'.pdf',a=document.createElement('a');a.href=URL.createObjectURL(doc.output('blob'));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  msg('qMsg','✓ PDF listo: '+L.length+' sticker(s), '+Math.ceil(L.length/12)+' hoja(s) A4.','ok')}
+$('qPdf').onclick=qrPdf;
+
+// para el portal (dashboard gerencial)
+window.CB={todos:()=>todos(),ratios:(a,b,c)=>ratios(a,b,c),mediciones:c=>mediciones(c),cisternas:()=>CIS,equipos:()=>[...EQ.values()],cfg:CFG};
 
 // ---------------- inicio ----------------
 function pintarTodo(){pintarHoy();if(!$('sNow').closest('section').hidden)pintarStock();if(!$('rRes').closest('section').hidden)pintarRep();if(!$('kK').closest('section').hidden)pintarKpi()}
 cargarEquipos();
 (()=>{const h=today(),d30=new Date();d30.setDate(d30.getDate()-30);['dFe','iFe','mFe','rFe'].forEach(k=>$(k).value=h);$('kDe').value=iso(d30);$('kHa').value=h;const hr=new Date();['dHo','iHo','mHo'].forEach(k=>$(k).value=hr.getHours()+':'+hr.getMinutes())})();
-sigInit();$('dTu').value=turnoDe($('dHo').value);pintarHoy();if(location.hash==='#kpis')tab('kpi');
+sigInit();$('dTu').value=turnoDe($('dHo').value);pintarHoy();
+{const c=qrCod(location.search);if(c){ponerEquipo(c);history.replaceState(null,'',location.pathname)}}if(location.hash==='#kpis')tab('kpi');
 flush().then(bajar);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>

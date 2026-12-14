@@ -50,6 +50,7 @@ select:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset
 .load{color:var(--mut);font-size:14px;padding:6px 0}
 footer{color:var(--mut);font-size:12px;text-align:center;padding:20px}
 iframe.hid{position:absolute;width:420px;height:800px;left:-9999px;top:0;border:0;visibility:hidden}
+.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.tx th{text-align:left;color:var(--mut,#5b6b72);font-weight:600;border-bottom:1px solid var(--line,#d7dfe2);padding:6px 5px}.tx td{border-bottom:1px solid var(--line,#d7dfe2);padding:6px 5px;vertical-align:top}.txw{overflow-x:auto}
 </style>
 </head>
 <body>
@@ -70,6 +71,7 @@ iframe.hid{position:absolute;width:420px;height:800px;left:-9999px;top:0;border:
   <div class="grp"><h3>Operación · pre-uso de hoy <a href="" id="lnkPU">Ver detalle →</a></h3><div class="kpis" id="gPU"></div></div>
   <div class="grp"><h3>Mano de obra · tareo <a href="../dashboard.html#tar">Ver detalle →</a></h3><div class="kpis" id="gTA"></div></div>
   <div class="grp"><h3>Combustible <a href="../combustible/#kpis">Ver detalle →</a></h3><div class="kpis" id="gCB"></div></div>
+  <div class="grp"><h3>Cruce pre-uso y combustible</h3><div class="kpis" id="gX"></div><div class="txw" id="tX"></div></div>
 </main>
 <footer>MANTTO · DEMO — los datos de este tablero salen de las propias apps (modo demo: datos de ejemplo).</footer>
 
@@ -123,8 +125,27 @@ function pintar(){const dias=+$('per').value,hoy=new Date(),ini=new Date(hoy);in
     try{const R=w.ratios(de,ha,''),tol=+(w.CFG.toleranciaRatio||0.1);R.filter(x=>x.dev!=null&&x.dev>tol).sort((a,b)=>b.costoExc-a.costoExc).slice(0,3).forEach(x=>al.push(['w','⛽',x.e.codigo+' '+x.e.equipo.toLowerCase()+' consume '+Math.round(x.dev*100)+'% más de lo esperado (S/ '+Math.round(x.costoExc).toLocaleString('es-PE')+' de exceso).']));
       // cruce: equipo inoperativo (pre-uso) que recibió combustible después del aviso
       const T=w.todos();inop.forEach(a=>{const dsp=T.filter(r=>r.tipo==='D'&&r.codigo===a.codigo&&r.fecha>=a.fecha);if(dsp.length)al.push(['bad','!',a.codigo+' está INOPERATIVO pero recibió '+dsp.reduce((s,r)=>s+r.galones,0)+' gal de combustible después del aviso. Revisar.'])});
-      const M=w.CIS.flatMap(c=>w.mediciones(c.codigo)).filter(m=>m.fecha>=de);const mm=M[M.length-1];if(mm&&mm.dif<-20)al.push(['bad','🛢','Último varillaje de '+mm.cisterna+': faltan '+Math.abs(Math.round(mm.dif))+' gal frente al stock teórico.'])}catch(e){}}
+      const M=w.CB.cisternas().flatMap(c=>w.CB.mediciones(c.codigo)).filter(m=>m.fecha>=de);const mm=M[M.length-1];if(mm&&mm.dif<-20)al.push(['bad','🛢','Último varillaje de '+mm.cisterna+': faltan '+Math.abs(Math.round(mm.dif))+' gal frente al stock teórico.'])}catch(e){}}
   else pinta('gCB',[]);
+  // --- cruce pre-uso vs combustible: horómetro del despacho, despacho sin pre-uso, operó sin despacho ---
+  if(F.pu&&F.cb&&F.cb.contentWindow.CB){try{const w=F.cb.contentWindow,db=F.pu.contentWindow.demoDb(),P=db.rows('PREUSOS'),EPU=new Set(db.rows('EQUIPOS').map(e=>e.codigo)),TT=w.CB.todos().filter(r=>r.tipo==='D');
+      const minPU=P.reduce((m,p)=>!m||p.fecha<m?p.fecha:m,''),d0=de>minPU?de:minPU,T=TT.filter(r=>r.fecha>=d0&&r.fecha<=ha&&EPU.has(r.codigo)),pk=new Map();
+      P.forEach(p=>{const k=p.codigo+'|'+p.fecha;if(!pk.has(k))pk.set(k,[]);pk.get(k).push(p)});
+      const fC=f=>f.slice(8,10)+'/'+f.slice(5,7),nf=x=>(Math.round(x*10)/10).toLocaleString('es-PE'),un=u=>u==='KM'?'km':'h',H=[],S=[],O=[];
+      T.forEach(r=>{const L=pk.get(r.codigo+'|'+r.fecha);if(!L){S.push(r);return}
+        const hi=Math.min(...L.map(p=>+p.hi||Infinity)),hfs=L.map(p=>+p.hf).filter(x=>x>0),hf=hfs.length?Math.max(...hfs):null,tol=r.unidad==='KM'?30:2;
+        if(isFinite(hi)&&(r.lectura<hi-tol||(hf!=null&&r.lectura>hf+tol)))H.push({r,hi,hf})});
+      w.CB.equipos().forEach(e=>{if(!EPU.has(e.codigo)||!e.ratio||!e.cap)return;const D=TT.filter(r=>r.codigo===e.codigo&&r.fecha<=ha),ul=D.length?D[D.length-1].fecha:'';
+        const tr=P.filter(p=>p.codigo===e.codigo&&p.fecha>ul&&p.fecha<=ha).reduce((a,p)=>a+(+p.hd||(+p.hf&&+p.hi?p.hf-p.hi:0)),0),gal=e.unidad==='KM'?tr/e.ratio:tr*e.ratio;
+        if(gal>e.cap*1.2)O.push({e,tr,gal,ul})});
+      const tH=x=>x.r.codigo+': el despacho del '+fC(x.r.fecha)+' marca '+nf(x.r.lectura)+' '+un(x.r.unidad)+' y el pre-uso de ese día dice '+nf(x.hi)+(x.hf!=null?' a '+nf(x.hf):'')+' '+un(x.r.unidad)+'.',
+        tS=r=>r.codigo+' recibió '+nf(r.galones)+' gal el '+fC(r.fecha)+', pero ese día no tiene pre-uso.',
+        tO=x=>x.e.codigo+' trabajó '+nf(x.tr)+' '+un(x.e.unidad)+' según el pre-uso '+(x.ul?'desde su último despacho ('+fC(x.ul)+')':'y no tiene despachos')+': unos '+Math.round(x.gal)+' gal, y su tanque es de '+x.e.cap+' gal.';
+      H.slice(0,3).forEach(x=>al.push(['bad','⏲',tH(x)+' Revisar el horómetro.']));S.slice(0,3).forEach(r=>al.push(['w','⛽',tS(r)]));O.slice(0,3).forEach(x=>al.push(['w','⛽',tO(x)+' Faltan despachos por registrar.']));
+      pinta('gX',[{t:'Despachos revisados',v:T.length,s:'desde '+fC(d0)+' (días con pre-uso)'},{t:'Horómetro no cuadra',v:H.length,s:'despacho vs pre-uso del día',c:H.length?'bad':'ok'},{t:'Despacho sin pre-uso',v:S.length,s:'cargó combustible sin pre-uso ese día',c:S.length?'warn':'ok'},{t:'Operó sin despacho',v:O.length,s:'trabajó más de lo que le alcanza el tanque',c:O.length?'warn':'ok'}]);
+      const F2=H.map(x=>['Horómetro no cuadra',tH(x)]).concat(S.map(r=>['Despacho sin pre-uso',tS(r)]),O.map(x=>['Operó sin despacho',tO(x)]));
+      $('tX').innerHTML=F2.length?'<table class="tx"><tr><th>Cruce</th><th>Detalle</th></tr>'+F2.map(f=>'<tr><td style="white-space:nowrap">'+esc(f[0])+'</td><td>'+esc(f[1])+'</td></tr>').join('')+'</table>':''}catch(e){console.error(e);pinta('gX',[]);$('tX').innerHTML=''}}
+  else{pinta('gX',[]);$('tX').innerHTML=''}
   $('al').innerHTML=al.length?al.map(a=>'<li><span class="ic '+(a[0]==='w'?'w':a[0]==='ok'?'o':'')+'" aria-hidden="true">'+a[1]+'</span><span>'+esc(a[2])+'</span></li>').join(''):'<li><span class="ic o">✓</span><span>Sin alertas.</span></li>'}
 $('per').onchange=pintar;
 cargar();
