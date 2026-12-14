@@ -22,7 +22,7 @@ const CARPETA_ID = '';   // ID de una carpeta de Drive (vacío = crea COMBUSTIBL
 
 const COLS_D = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['TURNO', 'turno'], ['CISTERNA', 'cisterna'], ['DESPACHADOR', 'despachador'],
   ['CODIGO', 'codigo'], ['EQUIPO', 'equipo'], ['UNIDAD', 'unidad'], ['LECTURA', 'lectura'], ['GALONES', 'galones'], ['OPERADOR', 'operador'],
-  ['UBICACION', 'frente'], ['OBSERVACION', 'obs'], ['FOTO', 'foto_link'], ['FIRMA', 'firma_link'], ['ESTADO', 'estado']];
+  ['UBICACION', 'frente'], ['OBSERVACION', 'obs'], ['FOTO', 'foto_link'], ['FIRMA POR', 'firma_por'], ['FIRMA', 'firma_link'], ['ESTADO', 'estado']];
 const COLS_I = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['TURNO', 'turno'], ['CISTERNA', 'cisterna'], ['GALONES', 'galones'], ['DOCUMENTO', 'doc'], ['PROVEEDOR', 'proveedor'], ['ESTADO', 'estado']];
 const COLS_M = [['ID', 'id'], ['FECHA REGISTRO', 'registro'], ['FECHA', 'fecha'], ['HORA', 'hora'], ['CISTERNA', 'cisterna'], ['GALONES MEDIDOS', 'galones'], ['ESTADO', 'estado']];
 const COLS_MASTER = ['CODIGO', 'EQUIPO', 'UNIDAD', 'RATIO ESPERADO', 'CAPACIDAD TANQUE'];
